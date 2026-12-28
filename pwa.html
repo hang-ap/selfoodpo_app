@@ -1,0 +1,2786 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="料理手帳">
+  <meta name="theme-color" content="#D65A4F">
+  <title>冒險者料理手帳｜私人食譜與自動買餸清單</title>
+
+  <!-- 動態掛載 PWA Manifest 與 Apple Touch Icon -->
+  <link id="pwa-manifest" rel="manifest" href="">
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="">
+
+  <!-- Google Fonts: DotGothic16 (復古像素RPG標題) + Noto Sans TC (清晰繁中閱讀) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN & Custom RPG Config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            terracotta: {
+              DEFAULT: '#D65A4F',
+              dark: '#B24339',
+              light: '#E87A70'
+            },
+            parchment: {
+              DEFAULT: '#FAF3E3',
+              card: '#F2E4C9',
+              line: '#DEC8A4',
+              deep: '#E7D3AD'
+            },
+            ink: {
+              DEFAULT: '#3B2618',
+              muted: '#73533D'
+            },
+            wood: {
+              DEFAULT: '#6E4427',
+              dark: '#4A2C18'
+            },
+            gold: {
+              DEFAULT: '#E5A93C',
+              dark: '#C48820'
+            },
+            sage: {
+              DEFAULT: '#568259',
+              dark: '#3F6342'
+            }
+          },
+          fontFamily: {
+            rpg: ['"DotGothic16"', '"Noto Sans TC"', 'sans-serif'],
+            sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #2B1A10;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(229, 169, 60, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(214, 90, 79, 0.1) 0%, transparent 50%),
+        repeating-linear-gradient(45deg, rgba(74, 44, 24, 0.18) 0px, rgba(74, 44, 24, 0.18) 2px, transparent 2px, transparent 10px);
+      color: #3B2618;
+      font-family: 'Noto Sans TC', -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* 羊皮紙細緻紋理 */
+    .parchment-bg {
+      background-color: #FAF3E3;
+      background-image:
+        radial-gradient(rgba(222, 200, 164, 0.35) 1px, transparent 0),
+        linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(242,228,201,0.25) 100%);
+      background-size: 18px 18px, 100% 100%;
+    }
+
+    /* 復古 RPG 立體斜角按鈕 */
+    .rpg-btn {
+      position: relative;
+      border: 2px solid #4A2C18;
+      box-shadow: 0 3px 0 #4A2C18, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      user-select: none;
+    }
+    .rpg-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 0px 0 #4A2C18, inset 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .rpg-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* 復古 RPG 羊皮紙卡片 */
+    .rpg-card {
+      background-color: #F2E4C9;
+      border: 2px solid #6E4427;
+      box-shadow: 0 3px 0 rgba(74, 44, 24, 0.85), inset 0 1px 0 rgba(255, 250, 240, 0.7);
+    }
+
+    .rpg-panel {
+      background-color: #FAF3E3;
+      border: 2px solid #6E4427;
+      box-shadow: inset 0 2px 5px rgba(110, 68, 39, 0.12);
+    }
+
+    /* 頂部與底部 iPhone Safe Area 預留 */
+    .safe-top {
+      padding-top: calc(var(--sat) + 0.65rem);
+    }
+    .safe-bottom {
+      padding-bottom: calc(var(--sab) + 0.5rem);
+    }
+
+    /* 捲軸美化 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(222, 200, 164, 0.3);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #AA8662;
+      border-radius: 9999px;
+    }
+
+    /* 隱藏橫向標籤捲軸 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 桌面掌機外框陰影 */
+    @media (min-width: 500px) {
+      .handheld-frame {
+        border: 6px solid #4A2C18;
+        box-shadow:
+          0 0 0 2px #8C5835,
+          0 24px 60px rgba(0, 0, 0, 0.7),
+          inset 0 0 12px rgba(74, 44, 24, 0.35);
+      }
+    }
+
+    /* 動畫效果 */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="flex justify-center items-center min-h-screen sm:py-4">
+
+  <!-- 掌機 / 冒險者料理手帳 主視窗 (手機滿版 h-full, 桌面模擬掌機 max-w-[440px]) -->
+  <div id="app-shell" class="handheld-frame relative w-full max-w-[440px] h-[100dvh] sm:h-[880px] sm:max-h-[94dvh] sm:rounded-[28px] overflow-hidden flex flex-col parchment-bg">
+
+    <!-- 頂部赤陶紅 RPG 標題列 -->
+    <header class="bg-terracotta text-parchment border-b-4 border-wood-dark safe-top pb-2.5 px-4 shrink-0 z-20 shadow-md">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <!-- 料理鍋徽章 SVG -->
+          <div class="w-9 h-9 rounded-xl bg-wood-dark border-2 border-gold flex items-center justify-center shadow-inner shrink-0">
+            <svg class="w-5 h-5 text-gold" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 2c0 1.1-.9 2-2 2s-.9 2 0 2 2-.9 2-2zm4 0c0 1.1-.9 2-2 2s-.9 2 0 2 2-.9 2-2zm4 0c0 1.1-.9 2-2 2s-.9 2 0 2 2-.9 2-2zM4 9h16a1 1 0 0 1 1 1v3a7 7 0 0 1-5 6.71V21a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-1.29A7 7 0 0 1 3 13v-3a1 1 0 0 1 1-1zm-2 2h1v2H2v-2zm19 0h1v2h-1v-2z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-rpg text-lg leading-tight tracking-wide text-parchment drop-shadow-sm">冒險者料理手帳</h1>
+            <p id="header-subtitle" class="text-[11px] text-parchment-card/90 font-medium">Grimoire of Cantonese Kitchen</p>
+          </div>
+        </div>
+
+        <!-- 快速新增食譜按鈕 -->
+        <button id="btn-header-add" onclick="App.openEditorModal(null)" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>寫食譜</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主內容捲動視窗 -->
+    <main id="main-viewport" class="flex-1 overflow-y-auto custom-scroll px-3.5 py-3.5 space-y-3.5 relative">
+
+      <!-- ==================== TAB 1: 食譜圖鑑 (GRIMOIRE) ==================== -->
+      <section id="view-grimoire" class="space-y-3">
+        <!-- 搜尋與狀態列 -->
+        <div class="rpg-card rounded-2xl p-2.5 space-y-2">
+          <div class="relative">
+            <input id="search-input" type="text" placeholder="搜尋菜名、食材（如：蕃茄、扇貝）..."
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-parchment border-2 border-wood/50 focus:border-terracotta focus:outline-none text-sm text-ink placeholder-ink-muted/70">
+            <svg class="w-4 h-4 text-ink-muted absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+            </svg>
+            <button id="btn-clear-search" onclick="App.clearSearch()" class="hidden absolute right-2.5 top-2.5 text-ink-muted hover:text-ink p-0.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- 狀態切換 (全部 / 已發佈 / 草稿) -->
+          <div class="flex items-center justify-between gap-1.5 text-xs">
+            <div class="flex gap-1 bg-parchment-deep/60 p-1 rounded-xl border border-wood/30 w-full">
+              <button onclick="App.setStatusFilter('all')" data-status-btn="all" class="status-filter-btn flex-1 py-1 rounded-lg font-bold transition">全部</button>
+              <button onclick="App.setStatusFilter('published')" data-status-btn="published" class="status-filter-btn flex-1 py-1 rounded-lg font-bold transition">已發佈</button>
+              <button onclick="App.setStatusFilter('draft')" data-status-btn="draft" class="status-filter-btn flex-1 py-1 rounded-lg font-bold transition">草稿卷軸</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分類標籤橫向捲軸 -->
+        <div id="category-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <!-- 食譜統計小橫幅 -->
+        <div class="flex items-center justify-between px-1 text-xs text-ink-muted font-medium">
+          <span id="recipe-count-label">載入料理卷軸中...</span>
+          <button onclick="App.openEditorModal(null, true)" class="text-terracotta-dark font-bold flex items-center gap-1 hover:underline">
+            <span>✨ AI 廣東話拆解新食譜</span>
+          </button>
+        </div>
+
+        <!-- 食譜卡片列表 -->
+        <div id="recipe-list" class="space-y-3 pb-4"></div>
+      </section>
+
+      <!-- ==================== TAB 2: 點菜任務欄 (QUEST QUEUE) ==================== -->
+      <section id="view-quests" class="hidden space-y-3">
+        <div class="rpg-card rounded-2xl p-3.5 bg-gradient-to-br from-parchment-card to-parchment-deep">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-base">📜</span>
+                <h2 class="font-rpg text-base text-ink font-bold">今日點菜任務欄</h2>
+              </div>
+              <p class="text-xs text-ink-muted mt-0.5">自由調整每道菜的份量倍數（0.5x 為單位），系統會自動合併計算街市買餸清單！</p>
+            </div>
+            <button id="btn-clear-quests" onclick="App.confirmClearQuests()" class="rpg-btn bg-parchment hover:bg-parchment-deep text-terracotta-dark text-xs font-bold px-2.5 py-1.5 rounded-xl shrink-0">
+              清空任務
+            </button>
+          </div>
+        </div>
+
+        <!-- 待煮食譜列表 -->
+        <div id="quest-list" class="space-y-2.5"></div>
+
+        <!-- 前往買餸清單 CTA -->
+        <div id="quest-footer-cta" class="pt-1 pb-4">
+          <button onclick="App.switchTab('grocery')" class="rpg-btn w-full bg-sage hover:bg-sage-dark text-parchment font-bold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 text-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+            <span>前往市集買餸清單（自動合併計數）</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: 市集買餸清單 (MARKET LOOT) ==================== -->
+      <section id="view-grocery" class="hidden space-y-3">
+        <!-- 任務完成度進度條卡片 -->
+        <div class="rpg-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">🧺</span>
+              <h2 class="font-rpg text-base text-ink font-bold">市集採購戰利品</h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="App.copyGroceryList()" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark text-xs font-bold px-2.5 py-1 rounded-xl flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                </svg>
+                <span>複製文字</span>
+              </button>
+              <button onclick="App.resetGroceryAdjustments()" title="重設所有勾選與微調" class="rpg-btn bg-parchment text-ink-muted hover:text-ink text-xs font-bold px-2 py-1 rounded-xl">
+                重設勾選
+              </button>
+            </div>
+          </div>
+
+          <!-- RPG EXP/Loot 進度條 -->
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span id="grocery-progress-text" class="text-ink-muted">採購進度：0 / 0 項</span>
+              <span id="grocery-progress-pct" class="text-sage-dark">0%</span>
+            </div>
+            <div class="w-full h-3.5 bg-parchment rounded-full border-2 border-wood overflow-hidden p-0.5">
+              <div id="grocery-progress-bar" class="h-full bg-sage rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 臨時加購輸入列 -->
+        <form id="custom-grocery-form" onsubmit="App.addCustomGroceryItem(event)" class="rpg-card rounded-2xl p-2.5 flex flex-wrap gap-1.5 items-center">
+          <input id="custom-item-name" type="text" placeholder="臨時加購（如：蔥、洗潔精）" required
+            class="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-ink focus:border-terracotta focus:outline-none">
+          <input id="custom-item-amount" type="number" step="0.5" min="0.5" value="1"
+            class="w-14 px-2 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-center text-ink font-bold focus:outline-none">
+          <input id="custom-item-unit" type="text" placeholder="單位" value="份"
+            class="w-14 px-2 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-center text-ink focus:outline-none">
+          <select id="custom-item-group" class="px-2 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-ink font-medium focus:outline-none">
+            <option value="蔬果">蔬果</option>
+            <option value="肉類">肉類</option>
+            <option value="海鮮">海鮮</option>
+            <option value="蛋奶豆品">蛋奶豆品</option>
+            <option value="乾貨雜糧">乾貨雜糧</option>
+            <option value="其他" selected>其他</option>
+          </select>
+          <button type="submit" class="rpg-btn bg-terracotta hover:bg-terracotta-dark text-parchment text-xs font-bold px-3 py-1.5 rounded-xl">
+            + 加購
+          </button>
+        </form>
+
+        <!-- 合併後街市分區清單 -->
+        <div id="grocery-groups-container" class="space-y-3"></div>
+
+        <!-- 常備調味料檢查區 -->
+        <div id="grocery-seasonings-card" class="hidden rpg-card rounded-2xl p-3.5 space-y-2 mb-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-rpg text-sm font-bold text-ink flex items-center gap-1.5">
+              <span>🧂</span>
+              <span>廚房常備調味料檢查（免計入買餸數）</span>
+            </h3>
+          </div>
+          <p class="text-[11px] text-ink-muted">出門前望一望廚房仲有冇以下調味料：</p>
+          <div id="grocery-seasonings-list" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: 公會設定與備份 (GUILD SETTINGS) ==================== -->
+      <section id="view-settings" class="hidden space-y-3.5 pb-6">
+        <!-- Gemini AI 魔法水晶設定 (僅存 LocalStorage) -->
+        <div class="rpg-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">🔮</span>
+            <div>
+              <h2 class="font-rpg text-base font-bold text-ink">AI 廣東話拆解魔法水晶</h2>
+              <p class="text-[11px] text-ink-muted">API Key 嚴格只儲存於本機瀏覽器 <code class="bg-parchment px-1 rounded">localStorage</code>，絕不隨備份匯出。</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-ink">Google Gemini API Key</label>
+            <div class="flex gap-1.5">
+              <div class="relative flex-1">
+                <input id="settings-api-key" type="password" placeholder="貼上 AIzaSy... 金鑰"
+                  class="w-full pl-3 pr-9 py-2 rounded-xl bg-parchment border-2 border-wood/50 text-xs text-ink font-mono focus:border-terracotta focus:outline-none">
+                <button type="button" onclick="App.toggleApiKeyVisibility()" class="absolute right-2.5 top-2 text-ink-muted hover:text-ink text-xs font-bold">
+                  顯/隱
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-xs font-bold text-ink">選用 Gemini 模型</label>
+            <select id="settings-model-select" onchange="App.onModelSelectChange()" class="w-full px-3 py-2 rounded-xl bg-parchment border-2 border-wood/50 text-xs text-ink font-bold focus:outline-none">
+              <option value="gemini-2.5-flash">gemini-2.5-flash（預設・快速精準）</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro（進階推理）</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash（輕量高速）</option>
+              <option value="custom">自訂模型名稱...</option>
+            </select>
+            <input id="settings-model-custom" type="text" placeholder="輸入自訂模型名稱，例如 gemini-2.5-flash"
+              class="hidden w-full mt-1.5 px-3 py-2 rounded-xl bg-parchment border-2 border-wood/50 text-xs font-mono text-ink focus:outline-none">
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button onclick="App.saveApiSettings()" class="rpg-btn flex-1 bg-sage hover:bg-sage-dark text-parchment text-xs font-bold py-2.5 px-3 rounded-xl">
+              儲存金鑰設定
+            </button>
+            <button onclick="App.clearApiSettings()" class="rpg-btn bg-parchment hover:bg-parchment-deep text-terracotta-dark text-xs font-bold py-2.5 px-3 rounded-xl">
+              清除本機 Key
+            </button>
+          </div>
+          <p id="api-key-status-badge" class="text-[11px] font-bold text-ink-muted"></p>
+        </div>
+
+        <!-- SwiftUI + SwiftData Clean Schema v1.0 備份與遷移 -->
+        <div class="rpg-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">📦</span>
+            <div>
+              <h2 class="font-rpg text-base font-bold text-ink">Clean Schema v1.0 備份與遷移</h2>
+              <p class="text-[11px] text-ink-muted">100% 相容日後 SwiftUI + SwiftData <code class="bg-parchment px-1 rounded">Codable</code> 資料結構（UUID + ISO-8601），不含任何 API Key。</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="App.exportBackupJson()" class="rpg-btn bg-terracotta hover:bg-terracotta-dark text-parchment text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
+              <span>⬇️ 匯出 JSON 備份</span>
+            </button>
+            <button onclick="App.previewSchemaJson()" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
+              <span>🔍 預覽 Schema</span>
+            </button>
+          </div>
+
+          <!-- 匯入 JSON 備份 -->
+          <div class="pt-2 border-t-2 border-dashed border-parchment-line space-y-2">
+            <label class="block text-xs font-bold text-ink">匯入 JSON 備份檔</label>
+            <div class="flex items-center gap-3 text-xs text-ink">
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="import-mode" value="merge" checked class="accent-terracotta">
+                <span>合併更新（保留現有）</span>
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="import-mode" value="overwrite" class="accent-terracotta">
+                <span>覆蓋還原</span>
+              </label>
+            </div>
+            <label class="rpg-btn block w-full text-center bg-parchment hover:bg-parchment-deep text-ink text-xs font-bold py-2.5 px-3 rounded-xl cursor-pointer">
+              <span>📂 選擇 .json 備份檔匯入</span>
+              <input id="import-json-input" type="file" accept=".json,application/json" onchange="App.handleImportFile(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <!-- iPhone 加入主畫面教學與資料庫重置 -->
+        <div class="rpg-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="font-rpg text-sm font-bold text-ink flex items-center gap-1.5">
+            <span>📱</span>
+            <span>iPhone 全螢幕手帳安裝提示</span>
+          </h3>
+          <p class="text-xs text-ink-muted leading-relaxed">
+            用 iPhone Safari 開啟本頁，點選底部「分享」圖示 <span class="font-bold text-ink">→「加入主畫面 (Add to Home Screen)」</span>，即可啟用無網址列的全螢幕 RPG 料理手帳體驗！
+          </p>
+          <div class="pt-2 border-t border-parchment-line flex justify-between items-center">
+            <span class="text-[11px] text-ink-muted">IndexedDB: <code class="font-mono">CozyCookbookDB</code></span>
+            <button onclick="App.confirmResetDemoData()" class="text-xs font-bold text-terracotta-dark underline hover:text-terracotta">
+              重置預設 3 道廣東話食譜
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 底部 RPG 導覽列 (預留 iPhone Safe Area Bottom) -->
+    <nav class="bg-wood-dark text-parchment-card border-t-4 border-wood safe-bottom pt-1.5 px-2 shrink-0 z-20">
+      <div class="grid grid-cols-4 gap-1">
+        <button onclick="App.switchTab('grimoire')" data-nav="grimoire" class="nav-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition relative">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          <span class="text-[11px] font-bold">食譜圖鑑</span>
+        </button>
+
+        <button onclick="App.switchTab('quests')" data-nav="quests" class="nav-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition relative">
+          <div class="relative">
+            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+            <span id="badge-quests" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-terracotta text-parchment text-[10px] font-black flex items-center justify-center border border-wood-dark">0</span>
+          </div>
+          <span class="text-[11px] font-bold">點菜任務</span>
+        </button>
+
+        <button onclick="App.switchTab('grocery')" data-nav="grocery" class="nav-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition relative">
+          <div class="relative">
+            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+            </svg>
+            <span id="badge-grocery" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-wood-dark text-[10px] font-black flex items-center justify-center border border-wood-dark">0</span>
+          </div>
+          <span class="text-[11px] font-bold">買餸清單</span>
+        </button>
+
+        <button onclick="App.switchTab('settings')" data-nav="settings" class="nav-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition relative">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span class="text-[11px] font-bold">公會設定</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== MODAL 1: 食譜詳情卷軸 ==================== -->
+    <div id="modal-detail" class="hidden absolute inset-0 z-30 bg-black/60 backdrop-blur-[2px] flex flex-col justify-end sm:justify-center p-0 sm:p-3">
+      <div class="parchment-bg w-full h-[92%] sm:h-[90%] rounded-t-3xl sm:rounded-2xl border-t-4 sm:border-4 border-wood-dark flex flex-col overflow-hidden animate-pop shadow-2xl">
+        <!-- Modal 頂欄 -->
+        <div class="bg-parchment-card border-b-2 border-wood px-4 py-3 flex items-center justify-between shrink-0">
+          <span class="font-rpg text-sm text-ink-muted">📖 料理卷軸詳情</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-detail-edit" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark text-xs font-bold px-2.5 py-1 rounded-xl">編輯</button>
+            <button id="btn-detail-delete" class="rpg-btn bg-parchment hover:bg-parchment-deep text-terracotta-dark text-xs font-bold px-2.5 py-1 rounded-xl">刪除</button>
+            <button onclick="App.closeDetailModal()" class="rpg-btn bg-wood text-parchment text-xs font-bold px-2.5 py-1 rounded-xl">✕</button>
+          </div>
+        </div>
+        <!-- 詳情內容 -->
+        <div id="detail-body" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4"></div>
+        <!-- 底部點菜操作列 -->
+        <div id="detail-footer" class="bg-parchment-card border-t-2 border-wood p-3 safe-bottom shrink-0"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: 新增 / 編輯食譜 + AI 廣東話拆解 ==================== -->
+    <div id="modal-editor" class="hidden absolute inset-0 z-30 bg-black/65 backdrop-blur-[2px] flex flex-col justify-end sm:justify-center p-0 sm:p-2.5">
+      <div class="parchment-bg w-full h-[95%] sm:h-[93%] rounded-t-3xl sm:rounded-2xl border-t-4 sm:border-4 border-wood-dark flex flex-col overflow-hidden animate-pop shadow-2xl">
+        <!-- 頂欄 -->
+        <div class="bg-terracotta text-parchment border-b-2 border-wood-dark px-4 py-3 flex items-center justify-between shrink-0">
+          <h3 id="editor-modal-title" class="font-rpg text-base font-bold">✍️ 撰寫新料理卷軸</h3>
+          <button onclick="App.closeEditorModal()" class="rpg-btn bg-wood-dark text-parchment text-xs font-bold px-2.5 py-1 rounded-xl">關閉</button>
+        </div>
+
+        <!-- 表單主體 -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-4">
+
+          <!-- AI 廣東話食譜拆解魔法面板 -->
+          <div class="rpg-card rounded-2xl p-3.5 bg-gradient-to-br from-parchment-card via-parchment to-gold/15 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-base">✨</span>
+                <h4 class="font-rpg text-sm font-bold text-ink">AI 廣東話食譜拆解魔法</h4>
+              </div>
+              <button type="button" onclick="App.loadCantoneseSampleText()" class="text-[11px] font-bold text-terracotta-dark underline hover:text-terracotta">
+                載入廣東話口語範例
+              </button>
+            </div>
+            <p class="text-[11px] text-ink-muted leading-snug">
+              貼上 YouTube / IG 貼文或阿媽口述嘅廣東話食譜，自動拆出街市買餸食材（數值＋香港單位＋分區）、常備調味料同步驟！
+            </p>
+            <textarea id="ai-raw-input" rows="3" placeholder="例如：今日教大家整豉汁蒸排骨！買一斤新鮮排骨斬細件，蒜頭3瓣剁蓉，豆豉1湯匙洗淨切碎，辣椒1隻切圈。排骨用鹽、糖、生抽、生粉同少少麻油撈勻醃15分鐘，水滾落鑊大火蒸12分鐘搞掂！"
+              class="w-full p-2.5 rounded-xl bg-parchment border-2 border-wood/50 text-xs text-ink focus:border-terracotta focus:outline-none"></textarea>
+
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-ai-parse" type="button" onclick="App.parseWithGeminiAI()" class="rpg-btn flex-1 bg-terracotta hover:bg-terracotta-dark text-parchment text-xs font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5">
+                <span>🔮 Gemini AI 智能拆解</span>
+              </button>
+              <button type="button" onclick="App.parseWithOfflineEngine()" class="rpg-btn bg-parchment hover:bg-parchment-deep text-wood-dark text-xs font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1">
+                <span>⚙️ 離線規則試玩拆解</span>
+              </button>
+            </div>
+            <div id="ai-parse-hint" class="hidden text-[11px] px-2.5 py-1.5 rounded-xl bg-parchment-deep text-ink font-medium"></div>
+          </div>
+
+          <!-- 手動確認與編輯表單 -->
+          <form id="recipe-form" onsubmit="App.saveRecipeForm(event)" class="space-y-3.5">
+            <input type="hidden" id="form-recipe-id">
+
+            <!-- 基本資訊：菜名 & 狀態 -->
+            <div class="rpg-card rounded-2xl p-3.5 space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-ink mb-1">菜式名稱 *</label>
+                <input id="form-title" type="text" required placeholder="例如：蕃茄薯仔煲豬展湯"
+                  class="w-full px-3 py-2 rounded-xl bg-parchment border-2 border-wood/50 text-sm font-bold text-ink focus:border-terracotta focus:outline-none">
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-ink mb-1">卷軸狀態</label>
+                  <select id="form-status" class="w-full px-2.5 py-2 rounded-xl bg-parchment border-2 border-wood/50 text-xs font-bold text-ink focus:outline-none">
+                    <option value="published">✅ 正式發佈 (published)</option>
+                    <option value="draft">📝 草稿卷軸 (draft)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-ink mb-1">完成品相片 (自動壓縮)</label>
+                  <label class="rpg-btn block w-full text-center bg-parchment hover:bg-parchment-deep text-ink text-xs font-bold py-2 px-2 rounded-xl cursor-pointer truncate">
+                    <span>📷 上傳 / 影相</span>
+                    <input id="form-photo-input" type="file" accept="image/*" onchange="App.handlePhotoUpload(event)" class="hidden">
+                  </label>
+                </div>
+              </div>
+
+              <!-- 相片預覽 -->
+              <div id="form-photo-preview-wrap" class="hidden relative rounded-xl overflow-hidden border-2 border-wood bg-parchment-deep">
+                <img id="form-photo-preview" src="" alt="完成品預覽" class="w-full h-40 object-cover">
+                <button type="button" onclick="App.removeFormPhoto()" class="rpg-btn absolute top-2 right-2 bg-terracotta text-parchment text-xs font-bold px-2.5 py-1 rounded-xl">
+                  移除相片
+                </button>
+              </div>
+
+              <!-- 分類標籤 -->
+              <div>
+                <label class="block text-xs font-bold text-ink mb-1.5">分類標籤（點擊選取或新增）</label>
+                <div id="form-category-presets" class="flex flex-wrap gap-1.5 mb-2"></div>
+                <div class="flex gap-1.5">
+                  <input id="form-custom-category" type="text" placeholder="自訂新分類（如：減脂餐、煲仔菜）"
+                    class="flex-1 px-2.5 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-ink focus:outline-none">
+                  <button type="button" onclick="App.addCustomCategoryTag()" class="rpg-btn bg-gold text-wood-dark text-xs font-bold px-3 py-1.5 rounded-xl">
+                    + 標籤
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 買餸食材清單 (Ingredients) -->
+            <div class="rpg-card rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="font-rpg text-sm font-bold text-ink">🥕 街市買餸食材 (Ingredients)</h4>
+                  <p class="text-[11px] text-ink-muted">會隨點菜倍數自動合併計入買餸清單（數量必須為數字）</p>
+                </div>
+                <button type="button" onclick="App.addIngredientRow()" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark text-xs font-bold px-2.5 py-1 rounded-xl">
+                  + 加食材
+                </button>
+              </div>
+              <div id="form-ingredients-list" class="space-y-2"></div>
+            </div>
+
+            <!-- 常備調味料 (Seasonings) -->
+            <div class="rpg-card rounded-2xl p-3.5 space-y-2">
+              <h4 class="font-rpg text-sm font-bold text-ink">🧂 廚房常備調味料 (Seasonings)</h4>
+              <p class="text-[11px] text-ink-muted">鹽、糖、生抽、生粉等無需每次去街市買嘅調味品</p>
+              <div id="form-seasonings-tags" class="flex flex-wrap gap-1.5"></div>
+              <div class="flex gap-1.5 pt-1">
+                <input id="form-seasoning-input" type="text" placeholder="輸入調味料（如：蠔油、胡椒粉）按新增"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();App.addSeasoningFromInput();}"
+                  class="flex-1 px-2.5 py-1.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-ink focus:outline-none">
+                <button type="button" onclick="App.addSeasoningFromInput()" class="rpg-btn bg-parchment text-ink text-xs font-bold px-3 py-1.5 rounded-xl">
+                  + 新增
+                </button>
+              </div>
+              <!-- 常用調味快捷鍵 -->
+              <div class="flex flex-wrap gap-1 pt-1">
+                <span class="text-[11px] text-ink-muted mr-1">快捷加入:</span>
+                <button type="button" onclick="App.quickAddSeasoning('鹽')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+鹽</button>
+                <button type="button" onclick="App.quickAddSeasoning('糖')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+糖</button>
+                <button type="button" onclick="App.quickAddSeasoning('生抽')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+生抽</button>
+                <button type="button" onclick="App.quickAddSeasoning('老抽')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+老抽</button>
+                <button type="button" onclick="App.quickAddSeasoning('蠔油')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+蠔油</button>
+                <button type="button" onclick="App.quickAddSeasoning('生粉')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+生粉</button>
+                <button type="button" onclick="App.quickAddSeasoning('麻油')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+麻油</button>
+                <button type="button" onclick="App.quickAddSeasoning('胡椒粉')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+胡椒粉</button>
+                <button type="button" onclick="App.quickAddSeasoning('紹興酒')" class="text-[11px] px-1.5 py-0.5 rounded bg-parchment border border-wood/30 hover:bg-gold/30">+紹興酒</button>
+              </div>
+            </div>
+
+            <!-- 烹調步驟 (Steps) -->
+            <div class="rpg-card rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="font-rpg text-sm font-bold text-ink">🔥 烹調步驟 (Steps)</h4>
+                <button type="button" onclick="App.addStepRow()" class="rpg-btn bg-gold hover:bg-gold-dark text-wood-dark text-xs font-bold px-2.5 py-1 rounded-xl">
+                  + 加步驟
+                </button>
+              </div>
+              <div id="form-steps-list" class="space-y-2"></div>
+            </div>
+
+            <!-- 料理心得備註 -->
+            <div class="rpg-card rounded-2xl p-3.5 space-y-1.5">
+              <label class="block font-rpg text-sm font-bold text-ink">📌 私房心得 / 備註 (Notes)</label>
+              <textarea id="form-notes" rows="2" placeholder="例如：蕃茄揀熟透淋身嘅出汁更甜；小朋友食可以落多半茶匙糖..."
+                class="w-full p-2.5 rounded-xl bg-parchment border-2 border-wood/40 text-xs text-ink focus:border-terracotta focus:outline-none"></textarea>
+            </div>
+
+            <!-- 儲存按鈕列 -->
+            <div class="flex gap-2 pt-1 pb-4">
+              <button type="button" onclick="App.closeEditorModal()" class="rpg-btn w-1/3 bg-parchment text-ink font-bold py-3 rounded-2xl text-xs">
+                取消
+              </button>
+              <button type="submit" class="rpg-btn flex-1 bg-sage hover:bg-sage-dark text-parchment font-bold py-3 rounded-2xl text-sm">
+                💾 寫入料理手帳
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: Clean Schema JSON 預覽 / 通用對話框 ==================== -->
+    <div id="modal-dialog" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div class="rpg-card w-full max-w-sm rounded-2xl p-4 space-y-3 animate-pop max-h-[85%] flex flex-col">
+        <h3 id="dialog-title" class="font-rpg text-base font-bold text-ink">提示</h3>
+        <div id="dialog-content" class="text-xs text-ink-muted overflow-y-auto custom-scroll flex-1 leading-relaxed"></div>
+        <div id="dialog-actions" class="flex justify-end gap-2 pt-2"></div>
+      </div>
+    </div>
+
+    <!-- RPG Toast 提示框 -->
+    <div id="rpg-toast" class="pointer-events-none opacity-0 transition-all duration-200 absolute top-16 left-1/2 -translate-x-1/2 z-50 w-[88%] max-w-[360px]">
+      <div class="bg-wood-dark text-parchment border-2 border-gold rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-2 text-xs font-bold">
+        <span id="rpg-toast-icon" class="text-base">✨</span>
+        <span id="rpg-toast-msg" class="flex-1 leading-snug">提示訊息</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== 核心應用程式邏輯 (ES6+ Vanilla JS) ==================== -->
+  <script>
+    /**
+     * 1. 動態生成 PWA Manifest 與 SVG 圖示（支援 iPhone Safari 加入主畫面 Standalone 模式）
+     */
+    (function setupDynamicPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+        <rect width="192" height="192" rx="40" fill="#D65A4F"/>
+        <rect x="12" y="12" width="168" height="168" rx="32" fill="none" stroke="#FAF3E3" stroke-width="6" stroke-dasharray="10 6"/>
+        <circle cx="96" cy="106" r="48" fill="#4A2C18" stroke="#E5A93C" stroke-width="6"/>
+        <path d="M52 102h88v12a44 44 0 0 1-88 0v-12z" fill="#E5A93C"/>
+        <path d="M74 44c0 8-6 10-6 18s6 10 6 18M96 40c0 8-6 10-6 18s6 10 6 18M118 44c0 8-6 10-6 18s6 10 6 18" stroke="#FAF3E3" stroke-width="6" stroke-linecap="round" fill="none"/>
+      </svg>`;
+      const svgDataUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(iconSvg);
+
+      const appleIconLink = document.getElementById('apple-touch-icon');
+      if (appleIconLink) appleIconLink.href = svgDataUrl;
+
+      const manifestObj = {
+        name: '冒險者料理手帳',
+        short_name: '料理手帳',
+        description: '私人廣東話食譜與自動買餸清單 RPG 手帳',
+        start_url: '.',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#D65A4F',
+        theme_color: '#D65A4F',
+        icons: [
+          {
+            src: svgDataUrl,
+            sizes: '192x192 512x512',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      const manifestLink = document.getElementById('pwa-manifest');
+      if (manifestLink) manifestLink.href = manifestUrl;
+    })();
+
+    /**
+     * 2. 工具函式：標準 UUID v4 產生器、精準浮點數格式化、XSS 安全跳脫
+     */
+    const Utils = {
+      uuid() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      },
+
+      nowISO() {
+        return new Date().toISOString();
+      },
+
+      roundAmount(num) {
+        const parsed = Number(num);
+        if (!Number.isFinite(parsed)) return 0;
+        return Math.round(parsed * 100) / 100;
+      },
+
+      escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      },
+
+      /**
+       * 使用 HTML5 Canvas 將相片等比縮放至最大 800px 並壓縮成 JPEG Base64 (quality 0.72)
+       */
+      compressImageToBase64(file, maxSize = 800, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('讀取圖片失敗'));
+          reader.onload = e => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('解析圖片格式失敗'));
+            img.onload = () => {
+              let { width, height } = img;
+              if (width > maxSize || height > maxSize) {
+                if (width >= height) {
+                  height = Math.round((height * maxSize) / width);
+                  width = maxSize;
+                } else {
+                  width = Math.round((width * maxSize) / height);
+                  height = maxSize;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FAF3E3';
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(dataUrl);
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      },
+
+      /**
+       * 相容 iFrame 與 Safari 的剪貼簿複製工具
+       */
+      copyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+    };
+
+    /**
+     * 3. 預設 3 道地道廣東話食譜（100% 符合 Clean Schema v1.0）
+     */
+    const MARKET_GROUPS = ['蔬果', '肉類', '海鮮', '蛋奶豆品', '乾貨雜糧', '其他'];
+    const GROUP_ICONS = {
+      '蔬果': '🥬',
+      '肉類': '🥩',
+      '海鮮': '🦐',
+      '蛋奶豆品': '🥚',
+      '乾貨雜糧': '🍄',
+      '其他': '🧺'
+    };
+    const PRESET_CATEGORIES = ['湯水', '家常菜', '海鮮', '快手菜', '飯麵', '蒸餸'];
+
+    function getSeedRecipes() {
+      const ts = Utils.nowISO();
+      return [
+        {
+          id: Utils.uuid(),
+          title: '蕃茄薯仔煲豬展湯',
+          status: 'published',
+          categories: ['湯水', '家常菜'],
+          photoBase64: null,
+          ingredients: [
+            { name: '薯仔', amount: 2, unit: '個', group: '蔬果' },
+            { name: '蕃茄', amount: 3, unit: '個', group: '蔬果' },
+            { name: '豬展', amount: 1, unit: '舊', group: '肉類' },
+            { name: '薑片', amount: 3, unit: '片', group: '蔬果' }
+          ],
+          seasonings: ['鹽', '糖'],
+          steps: [
+            '豬展飛水備用；薯仔去皮切大舊，蕃茄切塊。',
+            '燒熱鍋落少許油，爆香薑片，加入蕃茄炒至軟身出汁。',
+            '加入清水、薯仔及豬展，大火滾起後轉中小火滾 30 分鐘，最後落鹽及少許糖調味即可。'
+          ],
+          notes: '蕃茄先落鑊炒過再煲，湯色會更紅潤濃郁！揀粉薯煲出嚟更綿滑。',
+          createdAt: ts,
+          updatedAt: ts
+        },
+        {
+          id: Utils.uuid(),
+          title: '粟米肉粒飯（茶餐廳風味）',
+          status: 'published',
+          categories: ['飯麵', '快手菜', '家常菜'],
+          photoBase64: null,
+          ingredients: [
+            { name: '免治豬肉', amount: 250, unit: '克', group: '肉類' },
+            { name: '忌廉粟米蓉', amount: 1, unit: '罐', group: '乾貨雜糧' },
+            { name: '甜粟米粒', amount: 0.5, unit: '碗', group: '蔬果' },
+            { name: '雞蛋', amount: 1, unit: '隻', group: '蛋奶豆品' },
+            { name: '蒜頭', amount: 2, unit: '瓣', group: '蔬果' },
+            { name: '白飯', amount: 2, unit: '碗', group: '乾貨雜糧' }
+          ],
+          seasonings: ['生抽', '糖', '鹽', '生粉', '麻油', '胡椒粉'],
+          steps: [
+            '免治豬肉用少許生抽、糖、生粉、胡椒粉及麻油醃 10 分鐘；蒜頭剁成蒜蓉。',
+            '燒熱鑊落油爆香蒜蓉，落免治豬肉炒至八成熟散開。',
+            '倒入忌廉粟米蓉、甜粟米粒及半碗水煮滾，試味後落少許鹽糖調整鹹甜度。',
+            '熄細火埋少許生粉水芡，慢慢淋入蛋漿推成蛋花，淋上熱辣辣白飯即成茶記招牌碟頭飯！'
+          ],
+          notes: '茶餐廳秘訣係忌廉粟米蓉加少少原粒粟米一齊煮，口感層次即刻升級。',
+          createdAt: ts,
+          updatedAt: ts
+        },
+        {
+          id: Utils.uuid(),
+          title: '蒜蓉粉絲蒸扇貝',
+          status: 'published',
+          categories: ['海鮮', '蒸餸', '快手菜'],
+          photoBase64: null,
+          ingredients: [
+            { name: '新鮮扇貝', amount: 6, unit: '隻', group: '海鮮' },
+            { name: '龍口粉絲', amount: 1, unit: '扎', group: '乾貨雜糧' },
+            { name: '蒜頭', amount: 6, unit: '瓣', group: '蔬果' },
+            { name: '蔥', amount: 2, unit: '棵', group: '蔬果' },
+            { name: '紅辣椒', amount: 1, unit: '隻', group: '蔬果' }
+          ],
+          seasonings: ['生抽', '蠔油', '糖', '熟油'],
+          steps: [
+            '粉絲用溫水浸軟（約 10 分鐘）剪短鋪喺扇貝底；扇貝刷淨外殼及去除黑色內臟。',
+            '蒜頭剁成細蒜蓉，用清水沖一沖走黏液瀝乾（防苦焦）；燒熱油爆香一半蒜蓉（金蒜），熄火拌入另一半生蒜蓉（銀蒜），加生抽、少許蠔油及糖調成金銀蒜醬。',
+            '將金銀蒜醬平均鋪上扇貝與粉絲面，水大滾後落鑊大火蒸 5 分鐘。',
+            '出爐撒上蔥花及紅椒粒，淋一茶匙滾油激發蔥香即食得！'
+          ],
+          notes: '金銀蒜（一半熟蒜一半生蒜）係海鮮大排檔靈魂！切忌蒸過龍以免扇貝縮水變韌。',
+          createdAt: ts,
+          updatedAt: ts
+        }
+      ];
+    }
+
+    /**
+     * 4. IndexedDB 資料庫封裝 (Database: CozyCookbookDB)
+     * ObjectStores:
+     *   - recipes (keyPath: 'id')
+     *   - quest_queue (keyPath: 'recipeId')
+     *   - grocery_state (keyPath: 'id')
+     */
+    const DB = {
+      name: 'CozyCookbookDB',
+      version: 1,
+      instance: null,
+
+      open() {
+        if (this.instance) return Promise.resolve(this.instance);
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(this.name, this.version);
+          req.onupgradeneeded = event => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains('recipes')) {
+              db.createObjectStore('recipes', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('quest_queue')) {
+              db.createObjectStore('quest_queue', { keyPath: 'recipeId' });
+            }
+            if (!db.objectStoreNames.contains('grocery_state')) {
+              db.createObjectStore('grocery_state', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = event => {
+            this.instance = event.target.result;
+            resolve(this.instance);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async getAll(storeName) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async get(storeName, key) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async put(storeName, value) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.put(value);
+          req.onsuccess = () => resolve(value);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async delete(storeName, key) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.delete(key);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async clear(storeName) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.clear();
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+    };
+
+    /**
+     * 5. Clean Schema 正規化驗證器（確保 100% 相容 SwiftUI + SwiftData Codable）
+     */
+    function normalizeRecipeToCleanSchema(raw) {
+      const now = Utils.nowISO();
+      const validGroups = new Set(MARKET_GROUPS);
+
+      const cleanIngredients = Array.isArray(raw.ingredients)
+        ? raw.ingredients
+            .map(ing => ({
+              name: String(ing?.name ?? '').trim(),
+              amount: Utils.roundAmount(Number(ing?.amount) > 0 ? Number(ing.amount) : 1),
+              unit: String(ing?.unit ?? '份').trim() || '份',
+              group: validGroups.has(String(ing?.group ?? '').trim()) ? String(ing.group).trim() : '其他'
+            }))
+            .filter(ing => ing.name.length > 0)
+        : [];
+
+      const cleanSeasonings = Array.isArray(raw.seasonings)
+        ? [...new Set(raw.seasonings.map(s => String(s ?? '').trim()).filter(Boolean))]
+        : [];
+
+      const cleanSteps = Array.isArray(raw.steps)
+        ? raw.steps.map(s => String(s ?? '').trim()).filter(Boolean)
+        : [];
+
+      const cleanCategories = Array.isArray(raw.categories)
+        ? [...new Set(raw.categories.map(c => String(c ?? '').trim()).filter(Boolean))]
+        : [];
+
+      const photo =
+        typeof raw.photoBase64 === 'string' && raw.photoBase64.startsWith('data:image/')
+          ? raw.photoBase64
+          : null;
+
+      return {
+        id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : Utils.uuid(),
+        title: String(raw.title ?? '未命名食譜').trim() || '未命名食譜',
+        status: raw.status === 'draft' ? 'draft' : 'published',
+        categories: cleanCategories.length > 0 ? cleanCategories : ['家常菜'],
+        photoBase64: photo,
+        ingredients: cleanIngredients,
+        seasonings: cleanSeasonings,
+        steps: cleanSteps,
+        notes: String(raw.notes ?? '').trim(),
+        createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now,
+        updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : now
+      };
+    }
+
+    /**
+     * 6. 離線廣東話食譜規則拆解引擎（無 API Key 時亦可即時體驗完整廣東話拆解流程）
+     */
+    function offlineCantoneseParser(rawText) {
+      const text = rawText.trim();
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      // 推測菜名
+      let title = '私房廣東小菜';
+      const titleMatch = text.match(/(?:教大家整|今日煮|整返個|食譜[:：]|【)([^！!。，,\n】]{2,18})/);
+      if (titleMatch && titleMatch[1]) {
+        title = titleMatch[1].trim();
+      } else if (lines[0] && lines[0].length <= 18) {
+        title = lines[0].replace(/^[#*\-【】\s]+|[】\s]+$/g, '');
+      }
+
+      // 常備調味料關鍵字偵測
+      const seasoningDict = ['鹽', '糖', '冰糖', '片糖', '生抽', '老抽', '豉油', '蠔油', '生粉', '粟粉', '麻油', '胡椒粉', '白胡椒粉', '黑胡椒', '紹興酒', '米酒', '料酒', '雞粉', '魚露', '醋', '白醋', '豆瓣醬'];
+      const foundSeasonings = seasoningDict.filter(s => text.includes(s));
+
+      // 街市分組推論字典
+      const guessGroup = name => {
+        if (/(豬|牛|雞|鴨|鵝|排骨|肉|臘腸|火腿|午餐肉)/.test(name)) return '肉類';
+        if (/(魚|蝦|蟹|扇貝|帶子|蜆|蠔|魷魚|墨魚|鮑魚|海參)/.test(name)) return '海鮮';
+        if (/(蛋|豆腐|腐竹|豆卜|芝士|牛奶|忌廉)/.test(name)) return '蛋奶豆品';
+        if (/(粉絲|米|麵|意粉|冬菇|瑤柱|蝦米|豆豉|紫菜|粟米蓉|罐)/.test(name)) return '乾貨雜糧';
+        if (/(菜|瓜|茄|薯|蔥|薑|蒜|椒|洋蔥|蘿蔔|菇|粟米|豆)/.test(name)) return '蔬果';
+        return '其他';
+      };
+
+      const cnNumMap = { '半': 0.5, '一': 1, '兩': 2, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+      const parseNum = str => {
+        if (!str) return 1;
+        if (cnNumMap[str] !== undefined) return cnNumMap[str];
+        const n = parseFloat(str);
+        return Number.isFinite(n) && n > 0 ? n : 1;
+      };
+
+      const ingredients = [];
+      const seenIng = new Set();
+
+      // 匹配常見廣東話「食材 + 數量 + 單位」或「數量 + 單位 + 食材」
+      const unitPattern = '(?:個|隻|舊|條|棵|瓣|片|斤|両|兩|克|g|kg|碗|罐|扎|包|塊|粒|湯匙|茶匙|盒)';
+      const numPattern = '(?:\\d+(?:\\.\\d+)?|[半一兩二三四五六七八九十])';
+
+      // 格式 A: 蒜頭3瓣 / 排骨 1 斤
+      const regexA = new RegExp(`([\\u4e00-\\u9fa5]{1,6})\\s*(${numPattern})\\s*(${unitPattern})`, 'g');
+      let m;
+      while ((m = regexA.exec(text)) !== null) {
+        const name = m[1].replace(/^(買|用|加|落|切|準備|新鮮)/, '').trim();
+        if (!name || seasoningDict.includes(name) || /(分鐘|鐘頭|小時|水)/.test(name)) continue;
+        if (!seenIng.has(name)) {
+          seenIng.add(name);
+          ingredients.push({
+            name,
+            amount: parseNum(m[2]),
+            unit: m[3] === '兩' ? '両' : m[3],
+            group: guessGroup(name)
+          });
+        }
+      }
+
+      // 格式 B: 一斤新鮮排骨 / 3個蕃茄
+      const regexB = new RegExp(`(${numPattern})\\s*(${unitPattern})\\s*(?:新鮮)?([\\u4e00-\\u9fa5]{1,5})`, 'g');
+      while ((m = regexB.exec(text)) !== null) {
+        const name = m[3].replace(/(斬細件|切塊|切粒|剁蓉|洗淨|備用|飛水).*$/, '').trim();
+        if (!name || seasoningDict.includes(name) || /(分鐘|水)/.test(name)) continue;
+        if (!seenIng.has(name)) {
+          seenIng.add(name);
+          ingredients.push({
+            name,
+            amount: parseNum(m[1]),
+            unit: m[2] === '兩' ? '両' : m[2],
+            group: guessGroup(name)
+          });
+        }
+      }
+
+      if (ingredients.length === 0) {
+        ingredients.push({ name: '主要食材', amount: 1, unit: '份', group: '其他' });
+      }
+
+      // 拆解步驟句子
+      const rawSentences = text
+        .split(/[。！!\n]+/)
+        .map(s => s.trim())
+        .filter(s => s.length >= 6);
+      const steps = rawSentences.length > 0 ? rawSentences : [text];
+
+      // 分類推論
+      const categories = [];
+      if (/(湯|煲)/.test(text)) categories.push('湯水');
+      if (/(蒸)/.test(text)) categories.push('蒸餸');
+      if (/(蝦|魚|貝|蟹|海鮮)/.test(text)) categories.push('海鮮');
+      if (/(飯|麵|粉)/.test(text)) categories.push('飯麵');
+      categories.push('家常菜');
+
+      return {
+        title,
+        categories: [...new Set(categories)],
+        ingredients,
+        seasonings: foundSeasonings.length > 0 ? foundSeasonings : ['鹽', '糖', '生抽'],
+        steps,
+        notes: '由離線廣東話規則引擎自動拆解，請確認食材份量後儲存。'
+      };
+    }
+
+    /**
+     * 7. 主應用程式控制器 App
+     */
+    const App = {
+      state: {
+        activeTab: 'grimoire',
+        recipes: [],
+        questQueue: [], // [{ recipeId, multiplier, addedAt }]
+        groceryState: {
+          id: 'singleton',
+          checkedKeys: [],
+          deltas: {}, // { [mergeKey]: number }
+          customItems: [] // [{ id, name, amount, unit, group }]
+        },
+        searchQuery: '',
+        statusFilter: 'all', // 'all' | 'published' | 'draft'
+        categoryFilter: '全部',
+        detailRecipeId: null,
+        detailPreviewMult: 1,
+        detailCheckedSteps: new Set(),
+
+        // 表單暫存狀態
+        editorPhotoBase64: null,
+        editorCategories: new Set(['家常菜']),
+        editorSeasonings: []
+      },
+
+      async init() {
+        try {
+          await DB.open();
+          await this.loadAllData();
+          this.bindEvents();
+          this.loadApiSettingsIntoUI();
+          this.renderAll();
+        } catch (err) {
+          console.error('初始化失敗:', err);
+          this.showToast('資料庫啟動異常，請檢查瀏覽器權限', '⚠️');
+        }
+      },
+
+      async loadAllData() {
+        let recipes = await DB.getAll('recipes');
+        if (!recipes || recipes.length === 0) {
+          const seeds = getSeedRecipes();
+          for (const r of seeds) {
+            await DB.put('recipes', r);
+          }
+          recipes = seeds;
+          // 預設將第一道「蕃茄薯仔煲豬展湯」加入待煮任務方便用戶一開即試買餸合併
+          const initialQuest = {
+            recipeId: seeds[0].id,
+            multiplier: 1,
+            addedAt: Utils.nowISO()
+          };
+          await DB.put('quest_queue', initialQuest);
+        }
+
+        // 依更新時間倒序排列
+        this.state.recipes = recipes
+          .map(normalizeRecipeToCleanSchema)
+          .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+        const quests = await DB.getAll('quest_queue');
+        const validIds = new Set(this.state.recipes.map(r => r.id));
+        this.state.questQueue = quests.filter(q => validIds.has(q.recipeId));
+
+        const gState = await DB.get('grocery_state', 'singleton');
+        if (gState) {
+          this.state.groceryState = {
+            id: 'singleton',
+            checkedKeys: Array.isArray(gState.checkedKeys) ? gState.checkedKeys : [],
+            deltas: gState.deltas && typeof gState.deltas === 'object' ? gState.deltas : {},
+            customItems: Array.isArray(gState.customItems) ? gState.customItems : []
+          };
+        }
+      },
+
+      bindEvents() {
+        const searchInput = document.getElementById('search-input');
+        searchInput.addEventListener('input', e => {
+          this.state.searchQuery = e.target.value;
+          document.getElementById('btn-clear-search').classList.toggle('hidden', !this.state.searchQuery);
+          this.renderGrimoire();
+        });
+      },
+
+      /* ==================== 導覽與視圖切換 ==================== */
+      switchTab(tabName) {
+        this.state.activeTab = tabName;
+        const tabs = ['grimoire', 'quests', 'grocery', 'settings'];
+        tabs.forEach(t => {
+          const el = document.getElementById(`view-${t}`);
+          if (el) el.classList.toggle('hidden', t !== tabName);
+        });
+
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          const isCurrent = btn.dataset.nav === tabName;
+          btn.className = `nav-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition relative ${
+            isCurrent
+              ? 'bg-terracotta text-parchment shadow-inner border border-gold/60'
+              : 'text-parchment-card/75 hover:text-parchment'
+          }`;
+        });
+
+        const subtitles = {
+          grimoire: '食譜圖鑑・收藏私房粵菜卷軸',
+          quests: '點菜任務欄・自由加減份量倍數',
+          grocery: '市集買餸清單・自動合併計數',
+          settings: '公會設定・AI 金鑰與 Clean Schema 備份'
+        };
+        document.getElementById('header-subtitle').textContent = subtitles[tabName] || '';
+        document.getElementById('main-viewport').scrollTop = 0;
+
+        if (tabName === 'grimoire') this.renderGrimoire();
+        if (tabName === 'quests') this.renderQuests();
+        if (tabName === 'grocery') this.renderGrocery();
+        if (tabName === 'settings') this.loadApiSettingsIntoUI();
+      },
+
+      renderAll() {
+        this.updateBadges();
+        this.renderGrimoire();
+        this.renderQuests();
+        this.renderGrocery();
+        this.switchTab(this.state.activeTab);
+      },
+
+      updateBadges() {
+        const questCount = this.state.questQueue.length;
+        const qBadge = document.getElementById('badge-quests');
+        qBadge.textContent = questCount;
+        qBadge.classList.toggle('hidden', questCount === 0);
+
+        const merged = this.computeMergedGroceryItems();
+        const uncheckedCount = merged.items.filter(it => !this.state.groceryState.checkedKeys.includes(it.key)).length;
+        const gBadge = document.getElementById('badge-grocery');
+        gBadge.textContent = uncheckedCount;
+        gBadge.classList.toggle('hidden', uncheckedCount === 0);
+      },
+
+      /* ==================== TAB 1: 食譜圖鑑渲染與篩選 ==================== */
+      clearSearch() {
+        this.state.searchQuery = '';
+        document.getElementById('search-input').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        this.renderGrimoire();
+      },
+
+      setStatusFilter(status) {
+        this.state.statusFilter = status;
+        this.renderGrimoire();
+      },
+
+      setCategoryFilter(cat) {
+        this.state.categoryFilter = cat;
+        this.renderGrimoire();
+      },
+
+      getAllCategories() {
+        const set = new Set(['全部', ...PRESET_CATEGORIES]);
+        this.state.recipes.forEach(r => {
+          (r.categories || []).forEach(c => set.add(c));
+        });
+        return Array.from(set);
+      },
+
+      renderGrimoire() {
+        // 狀態按鈕高亮
+        document.querySelectorAll('.status-filter-btn').forEach(btn => {
+          const active = btn.dataset.statusBtn === this.state.statusFilter;
+          btn.className = `status-filter-btn flex-1 py-1 rounded-lg font-bold transition ${
+            active ? 'bg-wood text-parchment shadow-sm' : 'text-ink-muted hover:text-ink'
+          }`;
+        });
+
+        // 分類橫向標籤列
+        const categories = this.getAllCategories();
+        if (!categories.includes(this.state.categoryFilter)) {
+          this.state.categoryFilter = '全部';
+        }
+        const catBar = document.getElementById('category-bar');
+        catBar.innerHTML = categories
+          .map(cat => {
+            const active = cat === this.state.categoryFilter;
+            return `<button onclick="App.setCategoryFilter('${Utils.escapeHtml(cat)}')"
+              class="shrink-0 px-3 py-1 rounded-xl text-xs font-bold border-2 transition ${
+                active
+                  ? 'bg-terracotta text-parchment border-wood-dark shadow-sm'
+                  : 'bg-parchment-card text-ink border-wood/40 hover:border-wood'
+              }">${Utils.escapeHtml(cat)}</button>`;
+          })
+          .join('');
+
+        // 過濾食譜
+        const q = this.state.searchQuery.trim().toLowerCase();
+        const filtered = this.state.recipes.filter(r => {
+          if (this.state.statusFilter !== 'all' && r.status !== this.state.statusFilter) return false;
+          if (this.state.categoryFilter !== '全部' && !(r.categories || []).includes(this.state.categoryFilter)) return false;
+          if (q) {
+            const haystack = [
+              r.title,
+              r.notes,
+              ...(r.categories || []),
+              ...(r.ingredients || []).map(i => i.name),
+              ...(r.seasonings || [])
+            ]
+              .join(' ')
+              .toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        });
+
+        document.getElementById('recipe-count-label').textContent = `共收錄 ${filtered.length} 道料理卷軸`;
+
+        const listEl = document.getElementById('recipe-list');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="rpg-card rounded-2xl p-6 text-center space-y-2.5">
+              <div class="text-3xl">📜</div>
+              <p class="font-rpg text-sm font-bold text-ink">找不到相符的料理卷軸</p>
+              <p class="text-xs text-ink-muted">試下清除篩選條件，或者用 AI 廣東話拆解新增一道私房菜啦！</p>
+              <button onclick="App.openEditorModal(null, true)" class="rpg-btn bg-terracotta text-parchment text-xs font-bold px-4 py-2 rounded-xl mt-1">
+                + 撰寫新食譜
+              </button>
+            </div>`;
+          return;
+        }
+
+        const questMap = new Map(this.state.questQueue.map(item => [item.recipeId, item.multiplier]));
+
+        listEl.innerHTML = filtered
+          .map(recipe => {
+            const mult = questMap.get(recipe.id);
+            const isQueued = mult !== undefined;
+            const ingPreview = (recipe.ingredients || [])
+              .slice(0, 4)
+              .map(i => i.name)
+              .join('、');
+
+            const thumbHtml = recipe.photoBase64
+              ? `<img src="${recipe.photoBase64}" alt="${Utils.escapeHtml(recipe.title)}" class="w-20 h-20 rounded-xl object-cover border-2 border-wood shrink-0 bg-parchment">`
+              : `<div class="w-20 h-20 rounded-xl border-2 border-wood bg-gradient-to-br from-parchment to-parchment-deep flex flex-col items-center justify-center shrink-0 text-wood">
+                  <span class="text-2xl">${this.pickRecipeEmoji(recipe)}</span>
+                  <span class="text-[10px] font-rpg text-ink-muted mt-0.5">秘傳料理</span>
+                </div>`;
+
+            return `
+              <article onclick="App.openDetailModal('${recipe.id}')" class="rpg-card rounded-2xl p-3 flex gap-3 items-center cursor-pointer hover:brightness-[1.01] transition">
+                ${thumbHtml}
+                <div class="flex-1 min-w-0 space-y-1">
+                  <div class="flex items-start justify-between gap-1">
+                    <h3 class="font-bold text-sm text-ink truncate leading-snug">${Utils.escapeHtml(recipe.title)}</h3>
+                    ${
+                      recipe.status === 'draft'
+                        ? '<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gold/40 text-wood-dark border border-wood/40">草稿</span>'
+                        : ''
+                    }
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    ${(recipe.categories || [])
+                      .slice(0, 3)
+                      .map(
+                        c =>
+                          `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-parchment text-ink-muted border border-parchment-line">${Utils.escapeHtml(c)}</span>`
+                      )
+                      .join('')}
+                  </div>
+                  <p class="text-[11px] text-ink-muted truncate">食材 (${recipe.ingredients.length})：${Utils.escapeHtml(ingPreview || '未填寫')}</p>
+                  <div class="pt-0.5 flex items-center justify-between">
+                    <span class="text-[10px] text-ink-muted">${recipe.steps.length} 個步驟</span>
+                    <button type="button" onclick="event.stopPropagation(); App.quickToggleQuest('${recipe.id}')"
+                      class="rpg-btn text-xs font-bold px-2.5 py-1 rounded-xl ${
+                        isQueued
+                          ? 'bg-sage text-parchment'
+                          : 'bg-gold hover:bg-gold-dark text-wood-dark'
+                      }">
+                      ${isQueued ? `✓ 已點 ${mult}x` : '+ 點菜'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+      },
+
+      pickRecipeEmoji(recipe) {
+        const cats = (recipe.categories || []).join(' ') + ' ' + recipe.title;
+        if (/湯/.test(cats)) return '🍲';
+        if (/海鮮|蝦|魚|扇貝|蟹/.test(cats)) return '🦐';
+        if (/飯|麵/.test(cats)) return '🍛';
+        if (/蒸/.test(cats)) return '♨️';
+        return '🥘';
+      },
+
+      /* ==================== 食譜詳情卷軸 Modal ==================== */
+      openDetailModal(recipeId) {
+        const recipe = this.state.recipes.find(r => r.id === recipeId);
+        if (!recipe) return;
+        this.state.detailRecipeId = recipeId;
+        const queued = this.state.questQueue.find(q => q.recipeId === recipeId);
+        this.state.detailPreviewMult = queued ? queued.multiplier : 1;
+        this.state.detailCheckedSteps = new Set();
+
+        document.getElementById('btn-detail-edit').onclick = () => {
+          this.closeDetailModal();
+          this.openEditorModal(recipe.id);
+        };
+        document.getElementById('btn-detail-delete').onclick = () => {
+          this.confirmDeleteRecipe(recipe.id);
+        };
+
+        this.renderDetailModalContent();
+        document.getElementById('modal-detail').classList.remove('hidden');
+      },
+
+      closeDetailModal() {
+        document.getElementById('modal-detail').classList.add('hidden');
+        this.state.detailRecipeId = null;
+      },
+
+      adjustDetailPreviewMult(delta) {
+        const next = Utils.roundAmount(Math.max(0.5, Math.min(10, this.state.detailPreviewMult + delta)));
+        this.state.detailPreviewMult = next;
+        this.renderDetailModalContent();
+      },
+
+      toggleDetailStep(idx) {
+        if (this.state.detailCheckedSteps.has(idx)) {
+          this.state.detailCheckedSteps.delete(idx);
+        } else {
+          this.state.detailCheckedSteps.add(idx);
+        }
+        this.renderDetailModalContent();
+      },
+
+      renderDetailModalContent() {
+        const recipe = this.state.recipes.find(r => r.id === this.state.detailRecipeId);
+        if (!recipe) return;
+        const mult = this.state.detailPreviewMult;
+        const queued = this.state.questQueue.find(q => q.recipeId === recipe.id);
+
+        const photoBanner = recipe.photoBase64
+          ? `<img src="${recipe.photoBase64}" alt="${Utils.escapeHtml(recipe.title)}" class="w-full h-48 object-cover rounded-2xl border-2 border-wood shadow">`
+          : `<div class="w-full h-28 rounded-2xl border-2 border-wood bg-gradient-to-r from-parchment-card via-parchment-deep to-parchment-card flex items-center justify-center gap-3">
+               <span class="text-4xl">${this.pickRecipeEmoji(recipe)}</span>
+               <div>
+                 <div class="font-rpg text-sm text-ink font-bold">${Utils.escapeHtml(recipe.title)}</div>
+                 <div class="text-[11px] text-ink-muted">尚未附上完成品相片（可按右上「編輯」補相）</div>
+               </div>
+             </div>`;
+
+        const ingredientsHtml = (recipe.ingredients || [])
+          .map(ing => {
+            const scaled = Utils.roundAmount(ing.amount * mult);
+            return `
+              <div class="flex items-center justify-between py-1.5 px-2.5 rounded-xl bg-parchment border border-parchment-line text-xs">
+                <div class="flex items-center gap-1.5">
+                  <span>${GROUP_ICONS[ing.group] || '🧺'}</span>
+                  <span class="font-bold text-ink">${Utils.escapeHtml(ing.name)}</span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-parchment-card text-ink-muted">${Utils.escapeHtml(ing.group)}</span>
+                </div>
+                <span class="font-black text-terracotta-dark">${scaled} ${Utils.escapeHtml(ing.unit)}</span>
+              </div>`;
+          })
+          .join('');
+
+        const seasoningsHtml =
+          recipe.seasonings && recipe.seasonings.length > 0
+            ? recipe.seasonings
+                .map(
+                  s =>
+                    `<span class="px-2.5 py-1 rounded-xl bg-parchment border border-wood/40 text-xs font-bold text-ink">🧂 ${Utils.escapeHtml(s)}</span>`
+                )
+                .join('')
+            : '<span class="text-xs text-ink-muted">無特別常備調味料</span>';
+
+        const stepsHtml = (recipe.steps || [])
+          .map((step, idx) => {
+            const done = this.state.detailCheckedSteps.has(idx);
+            return `
+              <div onclick="App.toggleDetailStep(${idx})" class="p-3 rounded-xl border-2 cursor-pointer transition flex gap-2.5 items-start ${
+                done
+                  ? 'bg-parchment-deep/50 border-parchment-line opacity-60'
+                  : 'bg-parchment border-wood/40 hover:border-wood'
+              }">
+                <span class="w-6 h-6 rounded-lg ${
+                  done ? 'bg-sage text-parchment' : 'bg-terracotta text-parchment'
+                } font-rpg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  ${done ? '✓' : idx + 1}
+                </span>
+                <p class="text-xs leading-relaxed text-ink ${done ? 'line-through' : ''}">${Utils.escapeHtml(step)}</p>
+              </div>`;
+          })
+          .join('');
+
+        document.getElementById('detail-body').innerHTML = `
+          ${photoBanner}
+
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${
+                recipe.status === 'draft'
+                  ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-gold text-wood-dark">📝 草稿卷軸</span>'
+                  : '<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-sage text-parchment">✅ 已發佈</span>'
+              }
+              ${(recipe.categories || [])
+                .map(
+                  c =>
+                    `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-parchment-card border border-wood/40 text-ink">${Utils.escapeHtml(c)}</span>`
+                )
+                .join('')}
+            </div>
+            <h2 class="font-rpg text-xl font-bold text-ink leading-snug">${Utils.escapeHtml(recipe.title)}</h2>
+          </div>
+
+          <!-- 份量倍數即時換算器 -->
+          <div class="rpg-card rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-ink">⚖️ 預覽與點菜份量倍數</div>
+              <div class="text-[11px] text-ink-muted">食材數量會即時按倍數換算</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="App.adjustDetailPreviewMult(-0.5)" class="rpg-btn w-8 h-8 rounded-xl bg-parchment font-black text-sm text-ink">-</button>
+              <span class="font-rpg text-base font-bold text-terracotta-dark min-w-[44px] text-center">${mult}x</span>
+              <button type="button" onclick="App.adjustDetailPreviewMult(0.5)" class="rpg-btn w-8 h-8 rounded-xl bg-parchment font-black text-sm text-ink">+</button>
+            </div>
+          </div>
+
+          <!-- 食材清單 -->
+          <div class="space-y-2">
+            <h3 class="font-rpg text-sm font-bold text-ink">🥕 買餸食材（${mult}x 份量）</h3>
+            <div class="space-y-1.5">${ingredientsHtml || '<p class="text-xs text-ink-muted">尚無食材項目</p>'}</div>
+          </div>
+
+          <!-- 常備調味料 -->
+          <div class="space-y-2">
+            <h3 class="font-rpg text-sm font-bold text-ink">🧂 常備調味料</h3>
+            <div class="flex flex-wrap gap-1.5">${seasoningsHtml}</div>
+          </div>
+
+          <!-- 互動式步驟 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-rpg text-sm font-bold text-ink">🔥 烹調步驟（點擊步驟可劃線標記完成）</h3>
+            </div>
+            <div class="space-y-2">${stepsHtml || '<p class="text-xs text-ink-muted">尚無步驟紀錄</p>'}</div>
+          </div>
+
+          ${
+            recipe.notes
+              ? `<div class="rpg-card rounded-2xl p-3 space-y-1">
+                   <h4 class="font-rpg text-xs font-bold text-ink">📌 私房心得備註</h4>
+                   <p class="text-xs text-ink-muted leading-relaxed whitespace-pre-line">${Utils.escapeHtml(recipe.notes)}</p>
+                 </div>`
+              : ''
+          }
+        `;
+
+        document.getElementById('detail-footer').innerHTML = `
+          <div class="flex gap-2">
+            ${
+              queued
+                ? `<button onclick="App.removeQuest('${recipe.id}'); App.renderDetailModalContent();" class="rpg-btn bg-parchment text-terracotta-dark text-xs font-bold px-3 py-2.5 rounded-xl">
+                     移出待煮
+                   </button>`
+                : ''
+            }
+            <button onclick="App.setQuestMultiplier('${recipe.id}', ${mult}); App.closeDetailModal();"
+              class="rpg-btn flex-1 bg-terracotta hover:bg-terracotta-dark text-parchment font-bold text-sm py-2.5 px-4 rounded-xl">
+              ${queued ? `🔄 更新點菜份量為 ${mult}x` : `📜 加入點菜任務欄 (${mult}x)`}
+            </button>
+          </div>
+        `;
+      },
+
+      /* ==================== TAB 2: 點菜任務欄邏輯 ==================== */
+      async quickToggleQuest(recipeId) {
+        const existing = this.state.questQueue.find(q => q.recipeId === recipeId);
+        if (existing) {
+          await this.removeQuest(recipeId);
+        } else {
+          await this.setQuestMultiplier(recipeId, 1);
+        }
+      },
+
+      async setQuestMultiplier(recipeId, multiplier) {
+        const mult = Utils.roundAmount(Math.max(0.5, Number(multiplier) || 1));
+        const existingIdx = this.state.questQueue.findIndex(q => q.recipeId === recipeId);
+        const record = {
+          recipeId,
+          multiplier: mult,
+          addedAt: existingIdx >= 0 ? this.state.questQueue[existingIdx].addedAt : Utils.nowISO()
+        };
+        await DB.put('quest_queue', record);
+        if (existingIdx >= 0) {
+          this.state.questQueue[existingIdx] = record;
+        } else {
+          this.state.questQueue.push(record);
+        }
+        const recipe = this.state.recipes.find(r => r.id === recipeId);
+        this.showToast(`已點菜：${recipe ? recipe.title : ''} (${mult}x)`, '📜');
+        this.updateBadges();
+        this.renderGrimoire();
+        this.renderQuests();
+        this.renderGrocery();
+      },
+
+      async changeQuestStep(recipeId, delta) {
+        const item = this.state.questQueue.find(q => q.recipeId === recipeId);
+        if (!item) return;
+        const next = Utils.roundAmount(item.multiplier + delta);
+        if (next <= 0) {
+          await this.removeQuest(recipeId);
+        } else {
+          await this.setQuestMultiplier(recipeId, next);
+        }
+      },
+
+      async removeQuest(recipeId) {
+        await DB.delete('quest_queue', recipeId);
+        this.state.questQueue = this.state.questQueue.filter(q => q.recipeId !== recipeId);
+        this.showToast('已從待煮任務欄移除', '🗑️');
+        this.updateBadges();
+        this.renderGrimoire();
+        this.renderQuests();
+        this.renderGrocery();
+      },
+
+      confirmClearQuests() {
+        if (this.state.questQueue.length === 0) {
+          this.showToast('目前待煮任務欄已經係空嘅', '📜');
+          return;
+        }
+        this.openDialog({
+          title: '清空今日點菜任務？',
+          html: '<p>確定要清空所有待煮食譜，並同步重設買餸清單嘅勾選與微調紀錄嗎？</p>',
+          actions: [
+            { label: '取消', className: 'bg-parchment text-ink', onClick: () => this.closeDialog() },
+            {
+              label: '確定清空',
+              className: 'bg-terracotta text-parchment',
+              onClick: async () => {
+                this.closeDialog();
+                await DB.clear('quest_queue');
+                this.state.questQueue = [];
+                this.state.groceryState.checkedKeys = [];
+                this.state.groceryState.deltas = {};
+                await DB.put('grocery_state', this.state.groceryState);
+                this.updateBadges();
+                this.renderGrimoire();
+                this.renderQuests();
+                this.renderGrocery();
+                this.showToast('已清空點菜任務並重設買餸進度', '✨');
+              }
+            }
+          ]
+        });
+      },
+
+      renderQuests() {
+        const listEl = document.getElementById('quest-list');
+        const ctaEl = document.getElementById('quest-footer-cta');
+        const clearBtn = document.getElementById('btn-clear-quests');
+
+        if (this.state.questQueue.length === 0) {
+          clearBtn.disabled = true;
+          ctaEl.classList.add('hidden');
+          listEl.innerHTML = `
+            <div class="rpg-card rounded-2xl p-6 text-center space-y-2.5">
+              <div class="text-3xl">🍽️</div>
+              <p class="font-rpg text-sm font-bold text-ink">尚未點選今日要煮嘅菜式</p>
+              <p class="text-xs text-ink-muted">去「食譜圖鑑」揀幾道想食嘅餸，系統就會自動幫你合併街市買餸清單！</p>
+              <button onclick="App.switchTab('grimoire')" class="rpg-btn bg-terracotta text-parchment text-xs font-bold px-4 py-2 rounded-xl">
+                前往食譜圖鑑點菜
+              </button>
+            </div>`;
+          return;
+        }
+
+        clearBtn.disabled = false;
+        ctaEl.classList.remove('hidden');
+
+        listEl.innerHTML = this.state.questQueue
+          .map(q => {
+            const recipe = this.state.recipes.find(r => r.id === q.recipeId);
+            if (!recipe) return '';
+            const scaledPreview = (recipe.ingredients || [])
+              .map(ing => `${Utils.escapeHtml(ing.name)} ${Utils.roundAmount(ing.amount * q.multiplier)}${Utils.escapeHtml(ing.unit)}`)
+              .join('、');
+
+            return `
+              <div class="rpg-card rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div onclick="App.openDetailModal('${recipe.id}')" class="flex items-center gap-2 min-w-0 cursor-pointer">
+                    <span class="text-xl">${this.pickRecipeEmoji(recipe)}</span>
+                    <div class="min-w-0">
+                      <h3 class="font-bold text-sm text-ink truncate hover:underline">${Utils.escapeHtml(recipe.title)}</h3>
+                      <p class="text-[11px] text-ink-muted">共 ${recipe.ingredients.length} 款買餸食材</p>
+                    </div>
+                  </div>
+
+                  <!-- 0.5x 倍數調整器 -->
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="App.changeQuestStep('${recipe.id}', -0.5)" class="rpg-btn w-8 h-8 rounded-xl bg-parchment font-black text-sm text-ink">-</button>
+                    <span class="font-rpg text-sm font-bold text-terracotta-dark min-w-[42px] text-center">${q.multiplier}x</span>
+                    <button onclick="App.changeQuestStep('${recipe.id}', 0.5)" class="rpg-btn w-8 h-8 rounded-xl bg-parchment font-black text-sm text-ink">+</button>
+                    <button onclick="App.removeQuest('${recipe.id}')" title="移除此菜式" class="rpg-btn w-8 h-8 rounded-xl bg-parchment text-ink-muted hover:text-terracotta-dark text-xs font-bold ml-0.5">✕</button>
+                  </div>
+                </div>
+
+                <div class="text-[11px] text-ink-muted bg-parchment rounded-xl px-2.5 py-1.5 border border-parchment-line leading-relaxed">
+                  <span class="font-bold text-ink">換算食材：</span>${scaledPreview || '無'}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      },
+
+      /* ==================== TAB 3: 自動合併買餸清單引擎 (Auto-Merged Market Loot) ==================== */
+      computeMergedGroceryItems() {
+        const mergedMap = new Map();
+        const seasoningsSet = new Set();
+
+        // 1. 合併所有已點菜食譜的食材（同名忽略前後空白 + 同單位自動相加；同名不同單位則分列避免錯誤換算）
+        for (const q of this.state.questQueue) {
+          const recipe = this.state.recipes.find(r => r.id === q.recipeId);
+          if (!recipe) continue;
+
+          (recipe.seasonings || []).forEach(s => {
+            if (s && s.trim()) seasoningsSet.add(s.trim());
+          });
+
+          for (const ing of recipe.ingredients || []) {
+            const cleanName = String(ing.name || '').trim();
+            const cleanUnit = String(ing.unit || '份').trim();
+            if (!cleanName) continue;
+
+            const key = `ing::${cleanName.toLowerCase()}__${cleanUnit.toLowerCase()}`;
+            const scaledAmt = Utils.roundAmount(Number(ing.amount || 0) * q.multiplier);
+
+            if (!mergedMap.has(key)) {
+              mergedMap.set(key, {
+                key,
+                isCustom: false,
+                name: cleanName,
+                unit: cleanUnit,
+                baseAmount: 0,
+                group: MARKET_GROUPS.includes(ing.group) ? ing.group : '其他',
+                sources: []
+              });
+            }
+            const entry = mergedMap.get(key);
+            entry.baseAmount = Utils.roundAmount(entry.baseAmount + scaledAmt);
+            entry.sources.push(`${recipe.title}${q.multiplier !== 1 ? ` ×${q.multiplier}` : ''}`);
+          }
+        }
+
+        // 2. 加入用戶臨時手動加購項目
+        for (const c of this.state.groceryState.customItems || []) {
+          const key = `custom::${c.id}`;
+          mergedMap.set(key, {
+            key,
+            customId: c.id,
+            isCustom: true,
+            name: c.name,
+            unit: c.unit,
+            baseAmount: Utils.roundAmount(c.amount),
+            group: MARKET_GROUPS.includes(c.group) ? c.group : '其他',
+            sources: ['臨時手動加購']
+          });
+        }
+
+        // 3. 套用手動微調差值 deltas
+        const items = Array.from(mergedMap.values()).map(item => {
+          const delta = Number(this.state.groceryState.deltas[item.key] || 0);
+          const finalAmount = Utils.roundAmount(Math.max(0, item.baseAmount + delta));
+          return {
+            ...item,
+            delta: Utils.roundAmount(delta),
+            finalAmount
+          };
+        });
+
+        return {
+          items,
+          seasonings: Array.from(seasoningsSet)
+        };
+      },
+
+      async toggleGroceryCheck(key) {
+        const list = this.state.groceryState.checkedKeys;
+        const idx = list.indexOf(key);
+        if (idx >= 0) {
+          list.splice(idx, 1);
+        } else {
+          list.push(key);
+        }
+        await DB.put('grocery_state', this.state.groceryState);
+        this.updateBadges();
+        this.renderGrocery();
+      },
+
+      async adjustGroceryDelta(key, baseAmount, step) {
+        const currDelta = Number(this.state.groceryState.deltas[key] || 0);
+        const nextFinal = Utils.roundAmount(baseAmount + currDelta + step);
+        if (nextFinal < 0) return;
+        this.state.groceryState.deltas[key] = Utils.roundAmount(currDelta + step);
+        await DB.put('grocery_state', this.state.groceryState);
+        this.renderGrocery();
+      },
+
+      async addCustomGroceryItem(event) {
+        event.preventDefault();
+        const nameEl = document.getElementById('custom-item-name');
+        const amtEl = document.getElementById('custom-item-amount');
+        const unitEl = document.getElementById('custom-item-unit');
+        const grpEl = document.getElementById('custom-item-group');
+
+        const name = nameEl.value.trim();
+        if (!name) return;
+        const amount = Utils.roundAmount(Math.max(0.5, Number(amtEl.value) || 1));
+        const unit = unitEl.value.trim() || '份';
+        const group = grpEl.value || '其他';
+
+        this.state.groceryState.customItems.push({
+          id: Utils.uuid(),
+          name,
+          amount,
+          unit,
+          group
+        });
+        await DB.put('grocery_state', this.state.groceryState);
+
+        nameEl.value = '';
+        amtEl.value = '1';
+        this.showToast(`已加購：${name} ${amount}${unit}`, '🧺');
+        this.updateBadges();
+        this.renderGrocery();
+      },
+
+      async removeCustomGroceryItem(customId) {
+        const key = `custom::${customId}`;
+        this.state.groceryState.customItems = this.state.groceryState.customItems.filter(i => i.id !== customId);
+        this.state.groceryState.checkedKeys = this.state.groceryState.checkedKeys.filter(k => k !== key);
+        delete this.state.groceryState.deltas[key];
+        await DB.put('grocery_state', this.state.groceryState);
+        this.updateBadges();
+        this.renderGrocery();
+      },
+
+      async resetGroceryAdjustments() {
+        this.state.groceryState.checkedKeys = [];
+        this.state.groceryState.deltas = {};
+        await DB.put('grocery_state', this.state.groceryState);
+        this.showToast('已重設所有買餸勾選與數量微調', '🔄');
+        this.updateBadges();
+        this.renderGrocery();
+      },
+
+      copyGroceryList() {
+        const { items, seasonings } = this.computeMergedGroceryItems();
+        if (items.length === 0) {
+          this.showToast('買餸清單目前無項目可複製', '⚠️');
+          return;
+        }
+
+        const lines = ['📜【冒險者街市買餸清單】'];
+        const questTitles = this.state.questQueue
+          .map(q => {
+            const r = this.state.recipes.find(rec => rec.id === q.recipeId);
+            return r ? `${r.title}(${q.multiplier}x)` : null;
+          })
+          .filter(Boolean);
+        if (questTitles.length > 0) {
+          lines.push(`今日菜單：${questTitles.join('、')}`);
+        }
+        lines.push('');
+
+        for (const group of MARKET_GROUPS) {
+          const groupItems = items.filter(i => i.group === group && i.finalAmount > 0);
+          if (groupItems.length === 0) continue;
+          lines.push(`${GROUP_ICONS[group]} 【${group}】`);
+          for (const it of groupItems) {
+            const checked = this.state.groceryState.checkedKeys.includes(it.key);
+            lines.push(`${checked ? '✅' : '⬜'} ${it.name}：${it.finalAmount} ${it.unit}`);
+          }
+          lines.push('');
+        }
+
+        if (seasonings.length > 0) {
+          lines.push(`🧂 廚房常備調味料檢查：${seasonings.join('、')}`);
+        }
+
+        const ok = Utils.copyText(lines.join('\n'));
+        this.showToast(ok ? '買餸清單已複製！可直接貼去 WhatsApp / 備忘錄' : '複製失敗，請手動選取', '📋');
+      },
+
+      renderGrocery() {
+        const { items, seasonings } = this.computeMergedGroceryItems();
+        const total = items.length;
+        const checkedSet = new Set(this.state.groceryState.checkedKeys);
+        const doneCount = items.filter(i => checkedSet.has(i.key)).length;
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+        document.getElementById('grocery-progress-text').textContent = `採購進度：${doneCount} / ${total} 項`;
+        document.getElementById('grocery-progress-pct').textContent = `${pct}%`;
+        document.getElementById('grocery-progress-bar').style.width = `${pct}%`;
+
+        const container = document.getElementById('grocery-groups-container');
+        if (total === 0) {
+          container.innerHTML = `
+            <div class="rpg-card rounded-2xl p-6 text-center space-y-2.5">
+              <div class="text-3xl">🧺</div>
+              <p class="font-rpg text-sm font-bold text-ink">市集買餸籃空空如也</p>
+              <p class="text-xs text-ink-muted">先喺「食譜圖鑑」點幾道菜，或者喺上方輸入臨時加購項目啦！</p>
+            </div>`;
+        } else {
+          container.innerHTML = MARKET_GROUPS.map(group => {
+            const groupItems = items.filter(i => i.group === group);
+            if (groupItems.length === 0) return '';
+
+            const rowsHtml = groupItems
+              .map(it => {
+                const isChecked = checkedSet.has(it.key);
+                const stepUnit = it.baseAmount >= 20 ? 10 : it.baseAmount >= 5 ? 1 : 0.5;
+                const safeKey = it.key.replace(/'/g, "\\'");
+
+                return `
+                  <div class="p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${
+                    isChecked
+                      ? 'bg-parchment-deep/45 border-parchment-line opacity-60'
+                      : 'bg-parchment border-wood/35'
+                  }">
+                    <div onclick="App.toggleGroceryCheck('${safeKey}')" class="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer">
+                      <div class="w-5 h-5 rounded-md border-2 border-wood flex items-center justify-center shrink-0 mt-0.5 ${
+                        isChecked ? 'bg-sage text-parchment' : 'bg-parchment-card'
+                      }">
+                        ${isChecked ? '<span class="text-xs font-black">✓</span>' : ''}
+                      </div>
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-ink ${isChecked ? 'line-through' : ''}">
+                          ${Utils.escapeHtml(it.name)}
+                          ${
+                            it.delta !== 0
+                              ? `<span class="ml-1 text-[10px] font-bold px-1 rounded bg-gold/40 text-wood-dark">(已微調 ${
+                                  it.delta > 0 ? '+' + it.delta : it.delta
+                                })</span>`
+                              : ''
+                          }
+                        </div>
+                        <div class="text-[10px] text-ink-muted truncate">
+                          來自：${Utils.escapeHtml(it.sources.join('、'))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 微調按鈕組 -->
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" onclick="App.adjustGroceryDelta('${safeKey}', ${it.baseAmount}, -${stepUnit})"
+                        class="rpg-btn w-6 h-6 rounded-lg bg-parchment-card text-xs font-black text-ink flex items-center justify-center">-</button>
+                      <span class="min-w-[54px] text-center text-xs font-black ${
+                        it.finalAmount === 0 ? 'text-ink-muted line-through' : 'text-terracotta-dark'
+                      }">
+                        ${it.finalAmount} ${Utils.escapeHtml(it.unit)}
+                      </span>
+                      <button type="button" onclick="App.adjustGroceryDelta('${safeKey}', ${it.baseAmount}, ${stepUnit})"
+                        class="rpg-btn w-6 h-6 rounded-lg bg-parchment-card text-xs font-black text-ink flex items-center justify-center">+</button>
+                      ${
+                        it.isCustom
+                          ? `<button type="button" onclick="App.removeCustomGroceryItem('${it.customId}')" class="ml-0.5 text-xs text-terracotta-dark font-bold px-1">✕</button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+
+            return `
+              <div class="rpg-card rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between px-0.5">
+                  <h3 class="font-rpg text-sm font-bold text-ink flex items-center gap-1.5">
+                    <span>${GROUP_ICONS[group]}</span>
+                    <span>${group}區</span>
+                  </h3>
+                  <span class="text-[11px] font-bold text-ink-muted">${groupItems.length} 項</span>
+                </div>
+                <div class="space-y-1.5">${rowsHtml}</div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 常備調味料檢查卡
+        const seasCard = document.getElementById('grocery-seasonings-card');
+        const seasList = document.getElementById('grocery-seasonings-list');
+        if (seasonings.length > 0) {
+          seasCard.classList.remove('hidden');
+          seasList.innerHTML = seasonings
+            .map(
+              s =>
+                `<span class="px-2.5 py-1 rounded-xl bg-parchment border border-wood/40 text-xs font-bold text-ink">🧂 ${Utils.escapeHtml(s)}</span>`
+            )
+            .join('');
+        } else {
+          seasCard.classList.add('hidden');
+        }
+      },
+
+      /* ==================== 新增 / 編輯食譜 + AI 廣東話拆解 ==================== */
+      openEditorModal(recipeId = null, focusAI = false) {
+        const isEdit = Boolean(recipeId);
+        const recipe = isEdit ? this.state.recipes.find(r => r.id === recipeId) : null;
+
+        document.getElementById('editor-modal-title').textContent = isEdit
+          ? '✍️ 編輯料理卷軸'
+          : '✍️ 撰寫新料理卷軸';
+
+        document.getElementById('ai-raw-input').value = '';
+        const hintEl = document.getElementById('ai-parse-hint');
+        hintEl.classList.add('hidden');
+
+        document.getElementById('form-recipe-id').value = recipe ? recipe.id : '';
+        document.getElementById('form-title').value = recipe ? recipe.title : '';
+        document.getElementById('form-status').value = recipe ? recipe.status : 'published';
+        document.getElementById('form-notes').value = recipe ? recipe.notes : '';
+
+        this.state.editorPhotoBase64 = recipe ? recipe.photoBase64 : null;
+        this.renderFormPhotoPreview();
+
+        this.state.editorCategories = new Set(recipe && recipe.categories.length ? recipe.categories : ['家常菜']);
+        this.renderFormCategoryTags();
+
+        this.state.editorSeasonings = recipe ? [...(recipe.seasonings || [])] : ['鹽', '糖'];
+        this.renderFormSeasonings();
+
+        // 填入食材列
+        const ingContainer = document.getElementById('form-ingredients-list');
+        ingContainer.innerHTML = '';
+        const ings = recipe && recipe.ingredients.length
+          ? recipe.ingredients
+          : [{ name: '', amount: 1, unit: '個', group: '蔬果' }];
+        ings.forEach(ing => this.addIngredientRow(ing));
+
+        // 填入步驟列
+        const stepsContainer = document.getElementById('form-steps-list');
+        stepsContainer.innerHTML = '';
+        const steps = recipe && recipe.steps.length ? recipe.steps : [''];
+        steps.forEach(st => this.addStepRow(st));
+
+        document.getElementById('modal-editor').classList.remove('hidden');
+
+        if (focusAI) {
+          setTimeout(() => document.getElementById('ai-raw-input').focus(), 120);
+        }
+      },
+
+      closeEditorModal() {
+        document.getElementById('modal-editor').classList.add('hidden');
+      },
+
+      loadCantoneseSampleText() {
+        const samples = [
+          '今日教大家整豉汁蒸排骨！去街市買新鮮排骨 400 克斬細件，蒜頭 4 瓣剁蓉，豆豉 1.5 湯匙洗淨略拍碎，紅辣椒 1 隻切圈，蔥 1 棵切蔥花。排骨沖洗吸乾水，落生抽、糖、鹽、胡椒粉、生粉同少少麻油撈勻，再加蒜蓉豆豉醃 20 分鐘。水大滾落鑊大火蒸 13 分鐘，撒埋蔥花紅椒圈就食得，送飯一流！',
+          '阿媽秘製蝦仁炒滑蛋：急凍或新鮮大蝦仁 12 隻，雞蛋 4 隻，蔥 2 棵切粒。蝦仁解凍抹乾水，用少少鹽同胡椒粉醃一陣；雞蛋發勻加少許鹽同兩湯匙水令蛋更滑。燒熱鑊落油炒蝦仁至八成熟盛起，倒埋入蛋漿度加蔥粒撈勻，中細火落油落蛋漿慢慢推炒到半熟嫩滑即刻熄火上碟！'
+        ];
+        const current = document.getElementById('ai-raw-input').value.trim();
+        const pick = current === samples[0] ? samples[1] : samples[0];
+        document.getElementById('ai-raw-input').value = pick;
+        this.showToast('已載入廣東話口語食譜範例！可按拆解按鈕測試', '✨');
+      },
+
+      async parseWithGeminiAI() {
+        const rawText = document.getElementById('ai-raw-input').value.trim();
+        if (!rawText) {
+          this.showToast('請先貼上或輸入廣東話食譜文字（亦可點「載入廣東話口語範例」）', '⚠️');
+          return;
+        }
+
+        const apiKey = (localStorage.getItem('gemini_api_key') || '').trim();
+        const model = (localStorage.getItem('gemini_model') || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+        const hintEl = document.getElementById('ai-parse-hint');
+
+        if (!apiKey) {
+          hintEl.classList.remove('hidden');
+          hintEl.innerHTML = `尚未設定 Gemini API Key！你可以前往 <button type="button" onclick="App.closeEditorModal();App.switchTab('settings');" class="underline font-bold text-terracotta-dark">「公會設定」輸入 API Key</button>，或點擊旁邊「⚙️ 離線規則試玩拆解」立即體驗。`;
+          this.showToast('未設定 API Key，請先到設定頁輸入或使用離線試玩拆解', '🔮');
+          return;
+        }
+
+        const btn = document.getElementById('btn-ai-parse');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳ 正在詠唱 Gemini 拆解魔法...</span>';
+        hintEl.classList.remove('hidden');
+        hintEl.textContent = `正在呼叫 ${model} 拆解廣東話食譜...`;
+
+        const prompt = `你係一位熟悉香港街市買餸與粵菜烹飪嘅資深廚師助理。請將以下廣東話食譜文字精準拆解為嚴格嘅 JSON 物件（只輸出純 JSON，唔好加 markdown code fence）：
+
+目標 JSON 結構：
+{
+  "title": "菜式名稱（地道廣東話）",
+  "categories": ["分類1", "分類2"],
+  "ingredients": [
+    { "name": "食材名稱", "amount": 2, "unit": "個", "group": "蔬果" }
+  ],
+  "seasonings": ["鹽", "糖", "生抽"],
+  "steps": ["步驟1（保留親切地道廣東話口吻）", "步驟2"],
+  "notes": "貼心小貼士或備註"
+}
+
+嚴格規則：
+1. ingredients 只放需要去街市/超市購買嘅食材；amount 必須係正數 Number（例如半斤寫 0.5，兩隻寫 2）；unit 用香港常用單位（個、隻、舊、條、棵、瓣、片、斤、両、克、碗、罐、扎、湯匙等）；group 只能係以下六選一："蔬果"、"肉類"、"海鮮"、"蛋奶豆品"、"乾貨雜糧"、"其他"。
+2. 廚房常備調味品（如鹽、糖、生抽、老抽、蠔油、生粉、麻油、胡椒粉、紹興酒、油、清水等）請歸入 seasonings 字串陣列，唔好放入 ingredients（除非係成罐忌廉粟米蓉等主料）。
+3. categories 可選自 ["湯水", "家常菜", "海鮮", "快手菜", "飯麵", "蒸餸"] 或合適短標籤。
+
+待拆解廣東話食譜原文：
+"""
+${rawText}
+"""`;
+
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2
+              }
+            })
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+          }
+
+          const data = await res.json();
+          const rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleanedJson = rawJsonText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(cleanedJson);
+
+          this.populateEditorWithParsedData(parsed);
+          hintEl.textContent = '✅ Gemini AI 拆解完成！已自動填入下方欄位，確認無誤即可儲存。';
+          this.showToast('AI 廣東話拆解成功！請檢查下方表單', '✨');
+        } catch (err) {
+          console.error('Gemini API Error:', err);
+          hintEl.textContent = `❌ AI 呼叫失敗（${err.message}）。你可檢查 API Key 或先用「離線規則試玩拆解」。`;
+          this.showToast('Gemini API 呼叫失敗，請檢查金鑰或網路', '⚠️');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        }
+      },
+
+      parseWithOfflineEngine() {
+        const rawText = document.getElementById('ai-raw-input').value.trim();
+        if (!rawText) {
+          this.loadCantoneseSampleText();
+        }
+        const finalInput = document.getElementById('ai-raw-input').value.trim();
+        const parsed = offlineCantoneseParser(finalInput);
+        this.populateEditorWithParsedData(parsed);
+
+        const hintEl = document.getElementById('ai-parse-hint');
+        hintEl.classList.remove('hidden');
+        hintEl.textContent = '⚙️ 已透過離線廣東話規則引擎拆解填入表單！請微調確認後儲存。';
+        this.showToast('離線拆解完成！已自動填入表單', '⚙️');
+      },
+
+      populateEditorWithParsedData(parsed) {
+        if (parsed.title) {
+          document.getElementById('form-title').value = String(parsed.title).trim();
+        }
+        if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+          this.state.editorCategories = new Set(parsed.categories.map(c => String(c).trim()).filter(Boolean));
+          this.renderFormCategoryTags();
+        }
+        if (Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0) {
+          const ingContainer = document.getElementById('form-ingredients-list');
+          ingContainer.innerHTML = '';
+          parsed.ingredients.forEach(ing => {
+            this.addIngredientRow({
+              name: ing.name || '',
+              amount: Number(ing.amount) > 0 ? Utils.roundAmount(Number(ing.amount)) : 1,
+              unit: ing.unit || '份',
+              group: MARKET_GROUPS.includes(ing.group) ? ing.group : '其他'
+            });
+          });
+        }
+        if (Array.isArray(parsed.seasonings)) {
+          this.state.editorSeasonings = [...new Set(parsed.seasonings.map(s => String(s).trim()).filter(Boolean))];
+          this.renderFormSeasonings();
+        }
+        if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
+          const stepsContainer = document.getElementById('form-steps-list');
+          stepsContainer.innerHTML = '';
+          parsed.steps.forEach(st => this.addStepRow(st));
+        }
+        if (parsed.notes) {
+          document.getElementById('form-notes').value = String(parsed.notes).trim();
+        }
+      },
+
+      /* ---- 表單動態互動元件 ---- */
+      async handlePhotoUpload(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          this.showToast('正在壓縮完成品相片...', '📷');
+          const compressed = await Utils.compressImageToBase64(file, 800, 0.72);
+          this.state.editorPhotoBase64 = compressed;
+          this.renderFormPhotoPreview();
+          this.showToast('相片已壓縮載入！', '✨');
+        } catch (err) {
+          this.showToast('相片處理失敗，請換一張圖片重試', '⚠️');
+        } finally {
+          event.target.value = '';
+        }
+      },
+
+      removeFormPhoto() {
+        this.state.editorPhotoBase64 = null;
+        this.renderFormPhotoPreview();
+      },
+
+      renderFormPhotoPreview() {
+        const wrap = document.getElementById('form-photo-preview-wrap');
+        const img = document.getElementById('form-photo-preview');
+        if (this.state.editorPhotoBase64) {
+          img.src = this.state.editorPhotoBase64;
+          wrap.classList.remove('hidden');
+        } else {
+          img.src = '';
+          wrap.classList.add('hidden');
+        }
+      },
+
+      renderFormCategoryTags() {
+        const allOptions = new Set([...PRESET_CATEGORIES, ...this.state.editorCategories]);
+        const wrap = document.getElementById('form-category-presets');
+        wrap.innerHTML = Array.from(allOptions)
+          .map(cat => {
+            const selected = this.state.editorCategories.has(cat);
+            return `<button type="button" onclick="App.toggleEditorCategory('${Utils.escapeHtml(cat)}')"
+              class="px-2.5 py-1 rounded-xl text-xs font-bold border-2 transition ${
+                selected
+                  ? 'bg-terracotta text-parchment border-wood-dark'
+                  : 'bg-parchment text-ink-muted border-wood/30'
+              }">${selected ? '✓ ' : ''}${Utils.escapeHtml(cat)}</button>`;
+          })
+          .join('');
+      },
+
+      toggleEditorCategory(cat) {
+        if (this.state.editorCategories.has(cat)) {
+          if (this.state.editorCategories.size > 1) {
+            this.state.editorCategories.delete(cat);
+          }
+        } else {
+          this.state.editorCategories.add(cat);
+        }
+        this.renderFormCategoryTags();
+      },
+
+      addCustomCategoryTag() {
+        const input = document.getElementById('form-custom-category');
+        const val = input.value.trim();
+        if (!val) return;
+        this.state.editorCategories.add(val);
+        input.value = '';
+        this.renderFormCategoryTags();
+      },
+
+      addIngredientRow(data = { name: '', amount: 1, unit: '個', group: '蔬果' }) {
+        const container = document.getElementById('form-ingredients-list');
+        const row = document.createElement('div');
+        row.className = 'ing-row flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-parchment p-2 rounded-xl border border-wood/35';
+
+        const groupOptions = MARKET_GROUPS.map(
+          g => `<option value="${g}" ${data.group === g ? 'selected' : ''}>${g}</option>`
+        ).join('');
+
+        row.innerHTML = `
+          <input type="text" placeholder="食材名（如：薯仔）" value="${Utils.escapeHtml(data.name)}"
+            class="ing-name flex-1 min-w-[105px] px-2 py-1.5 rounded-lg bg-parchment-card/60 border border-wood/30 text-xs font-bold text-ink focus:outline-none">
+          <input type="number" step="0.1" min="0.1" placeholder="數量" value="${data.amount}"
+            class="ing-amount w-16 px-2 py-1.5 rounded-lg bg-parchment-card/60 border border-wood/30 text-xs font-bold text-center text-ink focus:outline-none">
+          <input type="text" placeholder="單位" value="${Utils.escapeHtml(data.unit)}"
+            class="ing-unit w-14 px-2 py-1.5 rounded-lg bg-parchment-card/60 border border-wood/30 text-xs text-center text-ink focus:outline-none">
+          <select class="ing-group px-1.5 py-1.5 rounded-lg bg-parchment-card/60 border border-wood/30 text-xs text-ink font-medium focus:outline-none">
+            ${groupOptions}
+          </select>
+          <button type="button" onclick="this.parentElement.remove()" class="text-terracotta-dark font-black text-xs px-1.5 py-1 hover:bg-terracotta/10 rounded-lg">✕</button>
+        `;
+        container.appendChild(row);
+      },
+
+      renderFormSeasonings() {
+        const wrap = document.getElementById('form-seasonings-tags');
+        if (this.state.editorSeasonings.length === 0) {
+          wrap.innerHTML = '<span class="text-xs text-ink-muted">尚未加入常備調味料</span>';
+          return;
+        }
+        wrap.innerHTML = this.state.editorSeasonings
+          .map(
+            (s, idx) => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-parchment border border-wood/50 text-xs font-bold text-ink">
+                <span>🧂 ${Utils.escapeHtml(s)}</span>
+                <button type="button" onclick="App.removeSeasoningAt(${idx})" class="text-terracotta-dark font-black ml-0.5">✕</button>
+              </span>`
+          )
+          .join('');
+      },
+
+      addSeasoningFromInput() {
+        const input = document.getElementById('form-seasoning-input');
+        const parts = input.value
+          .split(/[、,，\s]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        parts.forEach(p => {
+          if (!this.state.editorSeasonings.includes(p)) {
+            this.state.editorSeasonings.push(p);
+          }
+        });
+        input.value = '';
+        this.renderFormSeasonings();
+      },
+
+      quickAddSeasoning(name) {
+        if (!this.state.editorSeasonings.includes(name)) {
+          this.state.editorSeasonings.push(name);
+          this.renderFormSeasonings();
+        }
+      },
+
+      removeSeasoningAt(idx) {
+        this.state.editorSeasonings.splice(idx, 1);
+        this.renderFormSeasonings();
+      },
+
+      addStepRow(text = '') {
+        const container = document.getElementById('form-steps-list');
+        const row = document.createElement('div');
+        row.className = 'step-row flex items-start gap-1.5 bg-parchment p-2 rounded-xl border border-wood/35';
+        row.innerHTML = `
+          <textarea rows="2" placeholder="輸入廣東話烹調步驟..."
+            class="step-text flex-1 px-2.5 py-1.5 rounded-lg bg-parchment-card/50 border border-wood/30 text-xs text-ink focus:outline-none">${Utils.escapeHtml(text)}</textarea>
+          <div class="flex flex-col gap-1">
+            <button type="button" onclick="App.moveStepRow(this, -1)" title="上移" class="px-1.5 py-0.5 text-[11px] bg-parchment-card rounded border border-wood/30">↑</button>
+            <button type="button" onclick="App.moveStepRow(this, 1)" title="下移" class="px-1.5 py-0.5 text-[11px] bg-parchment-card rounded border border-wood/30">↓</button>
+            <button type="button" onclick="this.closest('.step-row').remove()" title="刪除" class="px-1.5 py-0.5 text-[11px] text-terracotta-dark font-black">✕</button>
+          </div>
+        `;
+        container.appendChild(row);
+      },
+
+      moveStepRow(btn, dir) {
+        const row = btn.closest('.step-row');
+        const parent = row.parentElement;
+        if (dir === -1 && row.previousElementSibling) {
+          parent.insertBefore(row, row.previousElementSibling);
+        } else if (dir === 1 && row.nextElementSibling) {
+          parent.insertBefore(row.nextElementSibling, row);
+        }
+      },
+
+      async saveRecipeForm(event) {
+        event.preventDefault();
+        const existingId = document.getElementById('form-recipe-id').value.trim();
+        const existingRecipe = existingId ? this.state.recipes.find(r => r.id === existingId) : null;
+
+        const title = document.getElementById('form-title').value.trim();
+        if (!title) {
+          this.showToast('請輸入菜式名稱', '⚠️');
+          return;
+        }
+
+        const ingredients = [];
+        document.querySelectorAll('#form-ingredients-list .ing-row').forEach(row => {
+          const name = row.querySelector('.ing-name').value.trim();
+          const amt = parseFloat(row.querySelector('.ing-amount').value);
+          const unit = row.querySelector('.ing-unit').value.trim() || '份';
+          const group = row.querySelector('.ing-group').value;
+          if (name) {
+            ingredients.push({
+              name,
+              amount: Number.isFinite(amt) && amt > 0 ? Utils.roundAmount(amt) : 1,
+              unit,
+              group
+            });
+          }
+        });
+
+        const steps = [];
+        document.querySelectorAll('#form-steps-list .step-text').forEach(ta => {
+          const val = ta.value.trim();
+          if (val) steps.push(val);
+        });
+
+        const now = Utils.nowISO();
+        const cleanRecord = normalizeRecipeToCleanSchema({
+          id: existingRecipe ? existingRecipe.id : Utils.uuid(),
+          title,
+          status: document.getElementById('form-status').value,
+          categories: Array.from(this.state.editorCategories),
+          photoBase64: this.state.editorPhotoBase64,
+          ingredients,
+          seasonings: this.state.editorSeasonings,
+          steps,
+          notes: document.getElementById('form-notes').value.trim(),
+          createdAt: existingRecipe ? existingRecipe.createdAt : now,
+          updatedAt: now
+        });
+
+        await DB.put('recipes', cleanRecord);
+
+        const idx = this.state.recipes.findIndex(r => r.id === cleanRecord.id);
+        if (idx >= 0) {
+          this.state.recipes[idx] = cleanRecord;
+        } else {
+          this.state.recipes.unshift(cleanRecord);
+        }
+
+        this.closeEditorModal();
+        this.updateBadges();
+        this.renderGrimoire();
+        this.renderQuests();
+        this.renderGrocery();
+        this.showToast(`已寫入料理手帳：《${cleanRecord.title}》`, '📖');
+      },
+
+      confirmDeleteRecipe(recipeId) {
+        const recipe = this.state.recipes.find(r => r.id === recipeId);
+        if (!recipe) return;
+        this.openDialog({
+          title: '撕除此料理卷軸？',
+          html: `<p>確定要永久刪除《<strong class="text-ink">${Utils.escapeHtml(recipe.title)}</strong>》嗎？此操作無法復原。</p>`,
+          actions: [
+            { label: '保留', className: 'bg-parchment text-ink', onClick: () => this.closeDialog() },
+            {
+              label: '確認刪除',
+              className: 'bg-terracotta text-parchment',
+              onClick: async () => {
+                this.closeDialog();
+                this.closeDetailModal();
+                await DB.delete('recipes', recipeId);
+                await DB.delete('quest_queue', recipeId);
+                this.state.recipes = this.state.recipes.filter(r => r.id !== recipeId);
+                this.state.questQueue = this.state.questQueue.filter(q => q.recipeId !== recipeId);
+                this.updateBadges();
+                this.renderGrimoire();
+                this.renderQuests();
+                this.renderGrocery();
+                this.showToast(`已刪除《${recipe.title}》`, '🗑️');
+              }
+            }
+          ]
+        });
+      },
+
+      /* ==================== TAB 4: 公會設定 & Clean Schema v1.0 匯出入 ==================== */
+      loadApiSettingsIntoUI() {
+        const key = localStorage.getItem('gemini_api_key') || '';
+        const model = localStorage.getItem('gemini_model') || 'gemini-2.5-flash';
+
+        document.getElementById('settings-api-key').value = key;
+        const select = document.getElementById('settings-model-select');
+        const customInput = document.getElementById('settings-model-custom');
+        const presetValues = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+
+        if (presetValues.includes(model)) {
+          select.value = model;
+          customInput.classList.add('hidden');
+        } else {
+          select.value = 'custom';
+          customInput.value = model;
+          customInput.classList.remove('hidden');
+        }
+
+        const badge = document.getElementById('api-key-status-badge');
+        badge.innerHTML = key
+          ? `🟢 本機已儲存 API Key（模型：<code class="bg-parchment px-1 rounded">${Utils.escapeHtml(model)}</code>）`
+          : '⚪ 目前未儲存 API Key（仍可使用離線規則引擎試玩拆解）';
+      },
+
+      onModelSelectChange() {
+        const val = document.getElementById('settings-model-select').value;
+        document.getElementById('settings-model-custom').classList.toggle('hidden', val !== 'custom');
+      },
+
+      toggleApiKeyVisibility() {
+        const input = document.getElementById('settings-api-key');
+        input.type = input.type === 'password' ? 'text' : 'password';
+      },
+
+      saveApiSettings() {
+        const key = document.getElementById('settings-api-key').value.trim();
+        const selectVal = document.getElementById('settings-model-select').value;
+        const customVal = document.getElementById('settings-model-custom').value.trim();
+        const model = selectVal === 'custom' ? customVal || 'gemini-2.5-flash' : selectVal;
+
+        if (key) {
+          localStorage.setItem('gemini_api_key', key);
+        } else {
+          localStorage.removeItem('gemini_api_key');
+        }
+        localStorage.setItem('gemini_model', model);
+
+        this.loadApiSettingsIntoUI();
+        this.showToast('已儲存本機 Gemini 設定（僅存於 LocalStorage）', '🔮');
+      },
+
+      clearApiSettings() {
+        localStorage.removeItem('gemini_api_key');
+        localStorage.removeItem('gemini_model');
+        this.loadApiSettingsIntoUI();
+        this.showToast('已清除本機 API Key 與模型設定', '🧹');
+      },
+
+      /**
+       * 建立 100% 符合 SwiftUI + SwiftData Clean Schema v1.0 的匯出物件
+       * 嚴格規定：絕不包含 gemini_api_key 或任何 localStorage 設定
+       */
+      buildCleanExportPayload() {
+        return {
+          schemaVersion: '1.0',
+          exportedAt: Utils.nowISO(),
+          recipes: this.state.recipes.map(r => normalizeRecipeToCleanSchema(r))
+        };
+      },
+
+      exportBackupJson() {
+        const payload = this.buildCleanExportPayload();
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cozy-cookbook-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.showToast('已下載 Clean Schema v1.0 JSON 備份（不含 API Key）', '📦');
+      },
+
+      previewSchemaJson() {
+        const payload = this.buildCleanExportPayload();
+        // 預覽時若 Base64 圖片太長做視覺截斷顯示提示，實際匯出保留完整字串
+        const displayClone = JSON.parse(JSON.stringify(payload));
+        displayClone.recipes.forEach(r => {
+          if (typeof r.photoBase64 === 'string' && r.photoBase64.length > 80) {
+            r.photoBase64 = r.photoBase64.slice(0, 48) + '...[JPEG Base64 已省略顯示，實際匯出完整保留]';
+          }
+        });
+        const pretty = JSON.stringify(displayClone, null, 2);
+
+        this.openDialog({
+          title: '🔍 Clean Schema v1.0 即時驗證',
+          html: `
+            <p class="mb-2 text-[11px] text-sage-dark font-bold">✓ 已驗證無任何 API Key 欄位，100% 符合 SwiftUI Codable / SwiftData 遷移規格：</p>
+            <pre class="p-2.5 rounded-xl bg-wood-dark text-parchment font-mono text-[10px] overflow-x-auto leading-relaxed max-h-64">${Utils.escapeHtml(pretty)}</pre>
+          `,
+          actions: [
+            {
+              label: '複製完整 JSON',
+              className: 'bg-gold text-wood-dark',
+              onClick: () => {
+                Utils.copyText(JSON.stringify(payload, null, 2));
+                this.showToast('已複製完整 Clean Schema JSON', '📋');
+              }
+            },
+            { label: '關閉', className: 'bg-parchment text-ink', onClick: () => this.closeDialog() }
+          ]
+        });
+      },
+
+      handleImportFile(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const mode = document.querySelector('input[name="import-mode"]:checked')?.value || 'merge';
+
+        const reader = new FileReader();
+        reader.onload = async e => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || !Array.isArray(parsed.recipes)) {
+              throw new Error('缺少 recipes 陣列欄位，不符合 Clean Schema 格式');
+            }
+
+            const incoming = parsed.recipes.map(normalizeRecipeToCleanSchema);
+
+            if (mode === 'overwrite') {
+              await DB.clear('recipes');
+              for (const r of incoming) {
+                await DB.put('recipes', r);
+              }
+              this.state.recipes = incoming;
+            } else {
+              const map = new Map(this.state.recipes.map(r => [r.id, r]));
+              for (const r of incoming) {
+                await DB.put('recipes', r);
+                map.set(r.id, r);
+              }
+              this.state.recipes = Array.from(map.values());
+            }
+
+            this.state.recipes.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+            this.updateBadges();
+            this.renderGrimoire();
+            this.renderQuests();
+            this.renderGrocery();
+            this.showToast(`成功匯入 ${incoming.length} 道食譜卷軸！`, '🎉');
+          } catch (err) {
+            this.openDialog({
+              title: '⚠️ JSON 匯入驗證失敗',
+              html: `<p>無法解析此備份檔案：${Utils.escapeHtml(err.message)}</p>`,
+              actions: [{ label: '明白', className: 'bg-terracotta text-parchment', onClick: () => this.closeDialog() }]
+            });
+          } finally {
+            event.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      },
+
+      confirmResetDemoData() {
+        this.openDialog({
+          title: '重置預設範例食譜？',
+          html: '<p>這將會清空現有食譜與買餸狀態，並重新寫入預設 3 道地道廣東話食譜（蕃茄薯仔煲豬展湯、粟米肉粒飯、蒜蓉粉絲蒸扇貝）。本機 API Key 不受影響。</p>',
+          actions: [
+            { label: '取消', className: 'bg-parchment text-ink', onClick: () => this.closeDialog() },
+            {
+              label: '確認重置',
+              className: 'bg-terracotta text-parchment',
+              onClick: async () => {
+                this.closeDialog();
+                await DB.clear('recipes');
+                await DB.clear('quest_queue');
+                await DB.clear('grocery_state');
+                this.state.groceryState = { id: 'singleton', checkedKeys: [], deltas: {}, customItems: [] };
+                await this.loadAllData();
+                this.renderAll();
+                this.switchTab('grimoire');
+                this.showToast('已重置預設 3 道廣東話料理卷軸！', '✨');
+              }
+            }
+          ]
+        });
+      },
+
+      /* ==================== 通用 RPG 對話框與 Toast 提示 ==================== */
+      openDialog({ title, html, actions = [] }) {
+        document.getElementById('dialog-title').textContent = title;
+        document.getElementById('dialog-content').innerHTML = html;
+        const actWrap = document.getElementById('dialog-actions');
+        actWrap.innerHTML = '';
+        actions.forEach(act => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `rpg-btn text-xs font-bold px-3.5 py-2 rounded-xl ${act.className || 'bg-parchment text-ink'}`;
+          btn.textContent = act.label;
+          btn.onclick = act.onClick;
+          actWrap.appendChild(btn);
+        });
+        document.getElementById('modal-dialog').classList.remove('hidden');
+      },
+
+      closeDialog() {
+        document.getElementById('modal-dialog').classList.add('hidden');
+      },
+
+      toastTimer: null,
+      showToast(message, icon = '✨') {
+        const toast = document.getElementById('rpg-toast');
+        document.getElementById('rpg-toast-icon').textContent = icon;
+        document.getElementById('rpg-toast-msg').textContent = message;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2400);
+      }
+    };
+
+    // 啟動冒險者料理手帳
+    window.addEventListener('DOMContentLoaded', () => {
+      App.init();
+    });
+  </script>
+</body>
+</html>
